@@ -1,0 +1,156 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm install",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "regions": [
+    "hnd1"
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api"
+    },
+    {
+      "source": "/dai-ly",
+      "destination": "/api"
+    },
+    {
+      "source": "/dang-ky-dai-ly",
+      "destination": "/api"
+    },
+    {
+      "source": "/yeu-cau-bao-gia",
+      "destination": "/api"
+    },
+    {
+      "source": "/dang-ky-cong-no",
+      "destination": "/api"
+    },
+    {
+      "source": "/tin-tuc",
+      "destination": "/api"
+    },
+    {
+      "source": "/tin-tuc/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/san-pham/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/danh-muc/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/trang/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/gioi-thieu",
+      "destination": "/api"
+    },
+    {
+      "source": "/chung-nhan",
+      "destination": "/api"
+    },
+    {
+      "source": "/the-le-bao-hiem",
+      "destination": "/api"
+    },
+    {
+      "source": "/tro-giup",
+      "destination": "/api"
+    },
+    {
+      "source": "/chinh-sach-van-chuyen",
+      "destination": "/api"
+    },
+    {
+      "source": "/chinh-sach-doi-tra",
+      "destination": "/api"
+    },
+    {
+      "source": "/chinh-sach-bao-mat",
+      "destination": "/api"
+    },
+    {
+      "source": "/dieu-khoan-su-dung",
+      "destination": "/api"
+    },
+    {
+      "source": "/lien-he",
+      "destination": "/api"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/index.html"
+    }
+  ],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 30,
+      "includeFiles": "dist/index.html"
+    }
+  },
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/styles/(.+-[0-9a-f]{10}\\.css)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/vendor/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/admin(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    }
+  ]
+}
