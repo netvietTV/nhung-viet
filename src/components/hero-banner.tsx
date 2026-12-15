@@ -19,8 +19,8 @@ export const FALLBACK_HERO: Banner[] = HERO_SLIDES.map((slide, index) => ({
 }));
 
 export const FALLBACK_SIDE: Banner[] = [
-  { id: 'fallback-side-1', placement: 'side', eyebrow: '', title: 'Flash Sale mỗi ngày', sub: 'Giảm tới 62% — số lượng có hạn', image: '', tone: 'red', icon: 'zap', cta: [{ label: 'Săn ngay', href: '/flash-sale' }] },
-  { id: 'fallback-side-2', placement: 'side', eyebrow: '', title: 'KOC & Cộng tác viên', sub: 'Hoa hồng tới 12% mỗi đơn hàng', image: '', tone: 'green', icon: 'trending-up', cta: [{ label: 'Tham gia miễn phí', href: '/affiliate' }] },
+  { id: 'fallback-side-1', placement: 'side', eyebrow: '', title: 'Quà tặng doanh nghiệp', sub: 'Hộp quà 3, 6 và 10 lọ — báo giá theo số lượng', image: '', tone: 'red', icon: 'gift', cta: [{ label: 'Nhận báo giá', href: '/yeu-cau-bao-gia?loai=qua-tang' }] },
+  { id: 'fallback-side-2', placement: 'side', eyebrow: '', title: 'KOC & Cộng tác viên', sub: 'Chia sẻ sản phẩm, nhận hoa hồng mỗi đơn hàng', image: '', tone: 'green', icon: 'trending-up', cta: [{ label: 'Tham gia miễn phí', href: '/koc' }] },
 ];
 
 interface HeroBannerProps {

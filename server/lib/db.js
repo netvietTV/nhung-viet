@@ -306,40 +306,27 @@ const MIGRATIONS = [
   `CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(status, created_at DESC)`,
 
   // v22 — chương trình bảo hiểm mặc định, số liệu lấy từ thể lệ đã công bố trên site.
-  `INSERT INTO insurance_programs (id, code, name, partner, status, quota_total, budget_total, premium_fee, benefit_amount, duration_days, min_bags, starts_at, ends_at, terms, created_at)
-   VALUES ('prog-vietcam-pa30', 'VIETCAM-PA30', 'Quyền lợi bảo hiểm tai nạn 30 ngày', 'Đơn vị bảo hiểm đang cập nhật', 'active',
-     100000, 1500000000, 15000, 30000000, 30, 1, ${Math.floor(Date.now() / 1000)}, NULL,
-     'Mỗi túi gạo hợp lệ trong đơn từ 5kg tương ứng một suất bảo hiểm tai nạn 30 ngày, quyền lợi tử vong do tai nạn 30.000.000 đồng/người. Việt Cam thanh toán phí bảo hiểm.', ${Math.floor(Date.now() / 1000)})
-   ON CONFLICT (id) DO NOTHING`,
+  'SELECT 1' /* Nhung Việt: không có chương trình bảo hiểm */,
 
   // v23 — mục nội dung tương ứng các trang thông tin đang chạy trên site.
-  `INSERT INTO content_entries (id, slug, title, type, status, summary, body, created_at, updated_at) VALUES
-     ('ct-bao-hiem', 'chuong-trinh-bao-hiem', 'Chương trình quyền lợi bảo hiểm', 'page', 'published',
-      'Thể lệ, hạn mức và cách nhận quyền lợi bảo hiểm tai nạn 30 ngày.', 'Nội dung thể lệ chương trình hiển thị tại trang /trang/chuong-trinh-bao-hiem.', ${Math.floor(Date.now() / 1000)}, ${Math.floor(Date.now() / 1000)}),
-     ('ct-doi-tra', 'chinh-sach-doi-tra', 'Chính sách đổi trả', 'page', 'published',
-      'Đổi trả trong 7 ngày, hoàn tiền nếu túi gạo không đúng mô tả.', 'Nội dung chính sách đổi trả hiển thị tại trang /trang/chinh-sach-doi-tra.', ${Math.floor(Date.now() / 1000)}, ${Math.floor(Date.now() / 1000)}),
-     ('ct-bao-mat', 'chinh-sach-bao-mat', 'Chính sách bảo mật', 'page', 'published',
-      'Dữ liệu hồ sơ quyền lợi bảo hiểm là dữ liệu nhạy cảm, chỉ dùng để xử lý hồ sơ.', 'Nội dung chính sách bảo mật hiển thị tại trang /trang/chinh-sach-bao-mat.', ${Math.floor(Date.now() / 1000)}, ${Math.floor(Date.now() / 1000)})
-   ON CONFLICT (slug) DO NOTHING`,
+  'SELECT 1' /* Nhung Việt: không dùng content_entries mẫu */,
 ];
 
 // Migration thêm mới PHẢI khai báo id tường minh ở đây (>= 47).
 // Vì sao: bản trước của app đã ghi version 1..46 vào _nx_migrations, còn mảng MIGRATIONS phía trên
 // chỉ còn 23 phần tử nên version = index + 1. Thêm phần tử vào mảng đó sẽ trùng version đã ghi và
 // bị BỎ QUA vĩnh viễn — nên mọi migration mới khai báo id riêng trong EXTRA_MIGRATIONS.
+const SEED_AT = Math.floor(Date.now() / 1000);
+
 const EXTRA_MIGRATIONS = [
   {
     id: 47,
     // v47 — danh mục là CẤU TRÚC site (form tạo sản phẩm bắt buộc chọn danh mục), nạp một lần.
     //  KHÔNG seed sản phẩm / đánh giá / voucher: đó phải là dữ liệu thật của Việt Cam.
     sql: `INSERT INTO categories (slug, name, icon, tint, sort_order) VALUES
-      ('gao-dac-san', 'Gạo đặc sản', 'wheat', '#E2231A', 0),
-      ('gao-hang-ngay', 'Gạo hàng ngày', 'package', '#C11A13', 1),
-      ('gao-lut-gao-mam', 'Gạo lứt & Gạo mầm', 'leaf', '#14A44D', 2),
-      ('gao-nep', 'Gạo nếp', 'soup', '#0E8039', 3),
-      ('combo-tiet-kiem', 'Combo tiết kiệm', 'boxes', '#1257A8', 4),
-      ('qua-tang', 'Quà tặng & Doanh nghiệp', 'gift', '#0D4180', 5),
-      ('phu-kien-bao-quan', 'Hũ & Phụ kiện bảo quản', 'archive', '#667069', 6)
+      ('nhung-nai-mat-ong', 'Nhung nai Mật ong Đông trùng hạ thảo', 'gift', '#892D2B', 0),
+      ('nhung-nai', 'Nhung nai', 'sparkles', '#173C2F', 1),
+      ('mat-ong', 'Mật ong & Phấn hoa', 'flower-2', '#B8883A', 2)
      ON CONFLICT (slug) DO NOTHING`,
   },
   {
@@ -347,41 +334,13 @@ const EXTRA_MIGRATIONS = [
     // v48 — ba mảng kinh doanh của Việt Cam lên mục "Danh mục nổi bật" ở trang chủ.
     //  sort_order âm để đứng trước các danh mục gạo mà KHÔNG phải sửa sort_order của chúng.
     //  Chỉ thêm danh mục (cấu trúc site) — không thêm sản phẩm: sản phẩm là dữ liệu thật của chủ shop.
-    sql: `INSERT INTO categories (slug, name, icon, tint, sort_order) VALUES
-      ('vietcam-credit', 'Việt Cam Credit', 'credit-card', '#E2231A', -3),
-      ('vietcam-dau-tu', 'Việt Cam Đầu Tư', 'trending-up', '#1257A8', -2),
-      ('vietcam-bao-hiem', 'Việt Cam Bảo Hiểm', 'shield-check', '#14A44D', -1)
-     ON CONFLICT (slug) DO NOTHING`,
+    sql: 'SELECT 1', // Nhung Việt: bỏ danh mục Việt Cam
   },
   {
     id: 49,
     // v49 — gạo lên trước, ba mảng Việt Cam (Credit / Đầu Tư / Bảo Hiểm) xuống cuối;
     //  icon mới hợp với cửa hàng gạo. Mỗi câu một dòng UPDATE để chạy được cả SQLite lẫn Postgres.
-    sql: `UPDATE categories SET
-        sort_order = CASE slug
-          WHEN 'gao-dac-san' THEN 0
-          WHEN 'gao-hang-ngay' THEN 1
-          WHEN 'gao-lut-gao-mam' THEN 2
-          WHEN 'gao-nep' THEN 3
-          WHEN 'combo-tiet-kiem' THEN 4
-          WHEN 'qua-tang' THEN 5
-          WHEN 'phu-kien-bao-quan' THEN 6
-          WHEN 'vietcam-credit' THEN 7
-          WHEN 'vietcam-dau-tu' THEN 8
-          WHEN 'vietcam-bao-hiem' THEN 9
-          ELSE sort_order END,
-        icon = CASE slug
-          WHEN 'gao-dac-san' THEN 'wheat'
-          WHEN 'gao-hang-ngay' THEN 'cooking-pot'
-          WHEN 'gao-lut-gao-mam' THEN 'sprout'
-          WHEN 'gao-nep' THEN 'soup'
-          WHEN 'combo-tiet-kiem' THEN 'package-open'
-          WHEN 'qua-tang' THEN 'gift'
-          WHEN 'phu-kien-bao-quan' THEN 'amphora'
-          WHEN 'vietcam-credit' THEN 'hand-coins'
-          WHEN 'vietcam-dau-tu' THEN 'chart-column-increasing'
-          WHEN 'vietcam-bao-hiem' THEN 'shield-plus'
-          ELSE icon END`,
+    sql: 'SELECT 1', // Nhung Việt: bỏ danh mục Việt Cam
   },
   {
     id: 50,
@@ -455,22 +414,14 @@ const EXTRA_MIGRATIONS = [
       );
       CREATE INDEX IF NOT EXISTS idx_banners_place ON banners (placement, active, sort_order);
       INSERT INTO banners (id, placement, eyebrow, title, sub, image, cta1_label, cta1_href, cta2_label, cta2_href, tone, icon, sort_order, active, created_at, updated_at) VALUES
-      ('hero-1', 'hero', 'Gạo Việt cho bữa cơm Việt', 'Gửi trọn an tâm trong từng túi gạo',
-       'Gạo ST25, gạo thơm, gạo lứt, gạo nếp chọn lọc từ vùng trồng Việt Nam. Đóng túi kín, ghi rõ quy cách, giao 1–3 ngày toàn quốc.',
-       '/images/hero-1.jpg',
-       'Xem gạo đặc sản', '/danh-muc/gao-dac-san', 'Chương trình quyền lợi', '/trang/chuong-trinh-bao-hiem', 'red', NULL, 1, 1, 0, 0),
-      ('hero-2', 'hero', 'Từ vùng trồng đến bữa cơm', 'Gạo mới theo lứa, quy cách rõ ràng',
-       'Túi 1kg, 2kg, 5kg, 10kg, 25kg — chọn đúng lượng dùng cho gia đình. Mỗi túi có mã lô để đối chiếu khi cần hỗ trợ.',
-       '/images/hero-2.jpg',
-       'Gạo dùng hàng ngày', '/danh-muc/gao-hang-ngay', 'Combo tiết kiệm', '/danh-muc/combo-tiet-kiem', 'red', NULL, 2, 1, 0, 0),
-      ('hero-3', 'hero', 'Mua gạo, thêm an tâm', 'Mua gạo trên 5kg — nhận quyền lợi bảo vệ gia đình',
-       'Chương trình tặng bảo hiểm tai nạn 30 ngày cho người được bảo hiểm theo thể lệ. Điều kiện và cách nhận quyền lợi có tại trang chương trình.',
-       '/images/hero-3.jpg',
-       'Xem thể lệ chương trình', '/trang/chuong-trinh-bao-hiem', 'Trở thành KOC', '/affiliate', 'red', NULL, 3, 1, 0, 0),
-      ('side-1', 'side', NULL, 'Flash Sale mỗi ngày', 'Giảm tới 62% — số lượng có hạn', NULL,
-       'Săn ngay', '/flash-sale', NULL, NULL, 'red', 'zap', 1, 1, 0, 0),
-      ('side-2', 'side', NULL, 'KOC & Cộng tác viên', 'Hoa hồng tới 12% mỗi đơn hàng', NULL,
-       'Tham gia miễn phí', '/affiliate', NULL, NULL, 'green', 'trending-up', 2, 1, 0, 0)
+      ('hero-1', 'hero', 'Tam Nông – Thương hiệu Nhung Việt', 'Nhung nai Mật ong Đông trùng hạ thảo',
+       'Giá trị nguyên liệu – Tâm huyết phát triển sản phẩm Việt. Nhung nai từ trang trại 200 ha tại cao nguyên Đắk Lắk.',
+       '/images/nv/banner-nhung-nai.jpg',
+       'Xem sản phẩm', '/san-pham', 'Yêu cầu báo giá', '/yeu-cau-bao-gia', 'red', NULL, 1, 1, 0, 0),
+      ('side-1', 'side', NULL, 'Quà tặng doanh nghiệp', 'Hộp quà 3, 6 và 10 lọ × 30 ml', NULL,
+       'Nhận báo giá', '/yeu-cau-bao-gia?loai=qua-tang', NULL, NULL, 'red', 'gift', 1, 1, 0, 0),
+      ('side-2', 'side', NULL, 'Hợp tác phân phối', 'Tìm kiếm đại lý, nhà phân phối toàn quốc', NULL,
+       'Đăng ký đại lý', '/hop-tac', NULL, NULL, 'green', 'handshake', 2, 1, 0, 0)
       ON CONFLICT (id) DO NOTHING;`,
   },
   {
@@ -514,9 +465,8 @@ const EXTRA_MIGRATIONS = [
         sort_order INTEGER NOT NULL DEFAULT 0
       );
       INSERT INTO post_categories (slug, name, description, sort_order) VALUES
-        ('kien-thuc-gao', 'Kiến thức về gạo', 'Giống gạo, vùng trồng, cách chọn và bảo quản gạo.', 1),
-        ('meo-bep', 'Mẹo bếp & món ngon', 'Cách nấu cơm ngon và các món ăn từ gạo.', 2),
-        ('tin-viet-cam', 'Tin Việt Cam', 'Hoạt động, chương trình và thông báo của Việt Cam.', 3)
+        ('kien-thuc', 'Kiến thức nhung nai', 'Nguyên liệu, cách dùng và bảo quản sản phẩm từ nhung nai, mật ong.', 1),
+        ('tin-nhung-viet', 'Tin Nhung Việt', 'Hoạt động, sự kiện và thông báo của Tam Nông – Nhung Việt.', 2)
       ON CONFLICT (slug) DO NOTHING;`,
   },
   {
@@ -1053,6 +1003,140 @@ const EXTRA_MIGRATIONS = [
         seen_at INTEGER NOT NULL DEFAULT 0,
         updated_at INTEGER NOT NULL
       );`,
+  },
+  {
+    id: 100,
+    // v100 — Nhung Việt: yêu cầu khách gửi qua form (không cần tài khoản) + cột thông số sản phẩm.
+    //  leads.type: bao-gia | qua-tang | dai-ly | lien-he; status: new | contacted | quoted | done | closed.
+    //  products.specs: mỗi dòng "Tên: Giá trị" → bảng thông số ở trang sản phẩm.
+    sql: `CREATE TABLE IF NOT EXISTS leads (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL,
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        email TEXT,
+        company TEXT,
+        area TEXT,
+        product_id TEXT,
+        product_name TEXT,
+        quantity INTEGER,
+        message TEXT,
+        status TEXT NOT NULL DEFAULT 'new',
+        note TEXT,
+        handled_by TEXT,
+        source TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_leads_created ON leads (created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_leads_status ON leads (status, created_at DESC);
+      ALTER TABLE products ADD COLUMN IF NOT EXISTS specs TEXT;`,
+  },
+  {
+    id: 101,
+    // v101 — 7 sản phẩm Nhung Việt theo bộ slide giới thiệu (giá 0 = "Liên hệ báo giá" cho tới khi có giá).
+    //  Ảnh /images/nv/* là ảnh tạm cắt từ slide. Chỉ nạp một lần; sau đó sửa trong /admin/san-pham.
+    sql: `INSERT INTO products (id, slug, name, category_slug, brand, price, price_old, thumb, images, badge, short, description, specs, stock, active, sort_index, created_at) VALUES
+      ('nhung-nai-mat-ong-hop-3-lo', 'nhung-nai-mat-ong-hop-3-lo', 'Nhung nai Mật ong Đông trùng hạ thảo – Hộp 3 lọ', 'nhung-nai-mat-ong', 'Nhung Việt', 0, NULL, '/images/nv/hop-3-lo.jpg', '["/images/nv/hop-3-lo.jpg"]', 'Quà tặng', 'Hộp quà 3 lọ × 30 ml. Mật ong 90%, nhung nai 5%, đông trùng hạ thảo 5%.', 'Nhung nai Mật ong Đông trùng hạ thảo (Deer Velvet Antler with Honey and Cordyceps Militaris) là sản phẩm của thương hiệu Nhung Việt – Công ty Cổ phần Tam Nông. Nhung nai lấy từ trang trại 200 ha tại cao nguyên Đắk Lắk, nai được nuôi bán hoang dã.
+
+Hướng dẫn sử dụng: Dùng trực tiếp hoặc pha loãng với nước ấm, trà, cháo, soup…
+
+Liều dùng: Người lớn 0,5–1 lọ/ngày. Trẻ em trên 5 tuổi không quá 0,5 lọ/ngày.
+
+Lưu ý: Không dùng cho phụ nữ có thai hoặc đang cho con bú, người đang bị tiêu chảy, người huyết áp cao. Không sử dụng sản phẩm hết hạn sử dụng.
+
+Giá trị dinh dưỡng trung bình trong 100 g: năng lượng 303 kcal; chất đạm 3,81 g; chất béo 0,88 g; đường tổng 69 g; carbohydrat 69,9 g; natri 38,2 mg.
+
+Sản phẩm này không phải là thuốc, không có tác dụng thay thế thuốc chữa bệnh.', 'Quy cách: Hộp 3 lọ × 30 ml
+Mã sản phẩm: 8936176871774
+Thành phần: Mật ong 90%, nhung nai 5%, đông trùng hạ thảo 5%
+Hạn sử dụng: 24 tháng kể từ ngày sản xuất (in trên nắp hũ và bao bì)
+Bảo quản: Nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp
+Xuất xứ: Việt Nam
+Sản xuất bởi: Công ty Cổ phần Tam Nông', 0, 1, 1, ${SEED_AT}),
+      ('nhung-nai-mat-ong-hop-6-lo', 'nhung-nai-mat-ong-hop-6-lo', 'Nhung nai Mật ong Đông trùng hạ thảo – Hộp 6 lọ', 'nhung-nai-mat-ong', 'Nhung Việt', 0, NULL, '/images/nv/hop-6-lo.jpg', '["/images/nv/hop-6-lo.jpg"]', 'Quà tặng', 'Hộp quà 6 lọ × 30 ml. Mật ong 90%, nhung nai 5%, đông trùng hạ thảo 5%.', 'Nhung nai Mật ong Đông trùng hạ thảo (Deer Velvet Antler with Honey and Cordyceps Militaris) là sản phẩm của thương hiệu Nhung Việt – Công ty Cổ phần Tam Nông. Nhung nai lấy từ trang trại 200 ha tại cao nguyên Đắk Lắk, nai được nuôi bán hoang dã.
+
+Hướng dẫn sử dụng: Dùng trực tiếp hoặc pha loãng với nước ấm, trà, cháo, soup…
+
+Liều dùng: Người lớn 0,5–1 lọ/ngày. Trẻ em trên 5 tuổi không quá 0,5 lọ/ngày.
+
+Lưu ý: Không dùng cho phụ nữ có thai hoặc đang cho con bú, người đang bị tiêu chảy, người huyết áp cao. Không sử dụng sản phẩm hết hạn sử dụng.
+
+Giá trị dinh dưỡng trung bình trong 100 g: năng lượng 303 kcal; chất đạm 3,81 g; chất béo 0,88 g; đường tổng 69 g; carbohydrat 69,9 g; natri 38,2 mg.
+
+Sản phẩm này không phải là thuốc, không có tác dụng thay thế thuốc chữa bệnh.', 'Quy cách: Hộp 6 lọ × 30 ml
+Mã sản phẩm: 8936176871767
+Thành phần: Mật ong 90%, nhung nai 5%, đông trùng hạ thảo 5%
+Hạn sử dụng: 24 tháng kể từ ngày sản xuất (in trên nắp hũ và bao bì)
+Bảo quản: Nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp
+Xuất xứ: Việt Nam
+Sản xuất bởi: Công ty Cổ phần Tam Nông', 0, 1, 2, ${SEED_AT}),
+      ('nhung-nai-mat-ong-hop-10-lo', 'nhung-nai-mat-ong-hop-10-lo', 'Nhung nai Mật ong Đông trùng hạ thảo – Hộp 10 lọ', 'nhung-nai-mat-ong', 'Nhung Việt', 0, NULL, '/images/nv/hop-10-lo.jpg', '["/images/nv/hop-10-lo.jpg"]', 'Quà tặng', 'Hộp quà 10 lọ × 30 ml. Mật ong 90%, nhung nai 5%, đông trùng hạ thảo 5%.', 'Nhung nai Mật ong Đông trùng hạ thảo (Deer Velvet Antler with Honey and Cordyceps Militaris) là sản phẩm của thương hiệu Nhung Việt – Công ty Cổ phần Tam Nông. Nhung nai lấy từ trang trại 200 ha tại cao nguyên Đắk Lắk, nai được nuôi bán hoang dã.
+
+Hướng dẫn sử dụng: Dùng trực tiếp hoặc pha loãng với nước ấm, trà, cháo, soup…
+
+Liều dùng: Người lớn 0,5–1 lọ/ngày. Trẻ em trên 5 tuổi không quá 0,5 lọ/ngày.
+
+Lưu ý: Không dùng cho phụ nữ có thai hoặc đang cho con bú, người đang bị tiêu chảy, người huyết áp cao. Không sử dụng sản phẩm hết hạn sử dụng.
+
+Giá trị dinh dưỡng trung bình trong 100 g: năng lượng 303 kcal; chất đạm 3,81 g; chất béo 0,88 g; đường tổng 69 g; carbohydrat 69,9 g; natri 38,2 mg.
+
+Sản phẩm này không phải là thuốc, không có tác dụng thay thế thuốc chữa bệnh.', 'Quy cách: Hộp 10 lọ × 30 ml
+Mã sản phẩm: 8936176871743
+Thành phần: Mật ong 90%, nhung nai 5%, đông trùng hạ thảo 5%
+Hạn sử dụng: 24 tháng kể từ ngày sản xuất (in trên nắp hũ và bao bì)
+Bảo quản: Nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp
+Xuất xứ: Việt Nam
+Sản xuất bởi: Công ty Cổ phần Tam Nông', 0, 1, 3, ${SEED_AT}),
+      ('nhung-nai-tuoi', 'nhung-nai-tuoi', 'Nhung nai tươi – Túi 100 g', 'nhung-nai', 'Nhung Việt', 0, NULL, '/images/nv/nhung-nai-tuoi.jpg', '["/images/nv/nhung-nai-tuoi.jpg"]', NULL, 'Nhung nai tươi (fresh deer velvet), túi 100 g.', 'Nhung nai tươi thuộc dòng sản phẩm thương hiệu Nhung Việt – Công ty Cổ phần Tam Nông. Thông tin chi tiết về thành phần và cách dùng đang được cập nhật; vui lòng gọi hotline 0938 133 830 hoặc gửi yêu cầu để được tư vấn.', 'Quy cách: Túi 100 g
+Xuất xứ: Việt Nam
+Sản xuất bởi: Công ty Cổ phần Tam Nông', 0, 1, 4, ${SEED_AT}),
+      ('nhung-nai-kho-cat-lat', 'nhung-nai-kho-cat-lat', 'Nhung nai khô cắt lát – Hộp 100 g', 'nhung-nai', 'Nhung Việt', 0, NULL, '/images/nv/nhung-nai-kho.jpg', '["/images/nv/nhung-nai-kho.jpg"]', NULL, 'Nhung nai khô cắt lát (dried deer velvet slices), hộp bảo quản 100 g.', 'Nhung nai khô cắt lát thuộc dòng sản phẩm thương hiệu Nhung Việt – Công ty Cổ phần Tam Nông. Thông tin chi tiết về thành phần và cách dùng đang được cập nhật; vui lòng gọi hotline 0938 133 830 hoặc gửi yêu cầu để được tư vấn.', 'Quy cách: Hộp bảo quản 100 g
+Xuất xứ: Việt Nam
+Sản xuất bởi: Công ty Cổ phần Tam Nông', 0, 1, 5, ${SEED_AT}),
+      ('mat-ong-safari', 'mat-ong-safari', 'Mật ong cao cấp Safari – Lọ 250 g', 'mat-ong', 'Nhung Việt', 0, NULL, '/images/nv/mat-ong-safari.jpg', '["/images/nv/mat-ong-safari.jpg"]', NULL, 'Mật ong cao cấp Safari (Safari Premium Honey), lọ thủy tinh 250 g.', 'Mật ong cao cấp Safari thuộc dòng sản phẩm thương hiệu Nhung Việt – Công ty Cổ phần Tam Nông. Thông tin chi tiết về thành phần và cách dùng đang được cập nhật; vui lòng gọi hotline 0938 133 830 hoặc gửi yêu cầu để được tư vấn.', 'Quy cách: Lọ thủy tinh 250 g
+Xuất xứ: Việt Nam
+Sản xuất bởi: Công ty Cổ phần Tam Nông', 0, 1, 6, ${SEED_AT}),
+      ('phan-hoa-mat-ong', 'phan-hoa-mat-ong', 'Phấn hoa – mật ong – Lọ 150 g', 'mat-ong', 'Nhung Việt', 0, NULL, '/images/nv/phan-hoa-mat-ong.jpg', '["/images/nv/phan-hoa-mat-ong.jpg"]', NULL, 'Phấn hoa – mật ong (Bee Pollen – honey), lọ thủy tinh 150 g.', 'Phấn hoa – mật ong thuộc dòng sản phẩm thương hiệu Nhung Việt – Công ty Cổ phần Tam Nông. Thông tin chi tiết về thành phần và cách dùng đang được cập nhật; vui lòng gọi hotline 0938 133 830 hoặc gửi yêu cầu để được tư vấn.', 'Quy cách: Lọ thủy tinh 150 g
+Xuất xứ: Việt Nam
+Sản xuất bởi: Công ty Cổ phần Tam Nông', 0, 1, 7, ${SEED_AT})
+     ON CONFLICT (id) DO NOTHING`,
+  },
+  {
+    // Giá MẪU để chạy thử giỏ hàng (chỉ điền sản phẩm còn giá 0 — không đè giá quản trị đã nhập) + phân hệ Đơn hàng.
+    id: 102,
+    sql: `UPDATE products SET price = v.price, price_old = v.old FROM (VALUES
+        ('nhung-nai-mat-ong-hop-3-lo', 690000, 790000),
+        ('nhung-nai-mat-ong-hop-6-lo', 1290000, 1490000),
+        ('nhung-nai-mat-ong-hop-10-lo', 1990000, 2290000),
+        ('nhung-nai-tuoi', 1200000, NULL),
+        ('nhung-nai-kho-cat-lat', 1500000, NULL),
+        ('mat-ong-safari', 250000, NULL),
+        ('phan-hoa-mat-ong', 220000, NULL)
+      ) AS v(id, price, old)
+      WHERE products.id = v.id AND products.price = 0;
+      UPDATE products SET stock = 100 WHERE stock = 0;
+      ${newModuleSeedSql('don-hang')}`,
+  },
+  {
+    // Banner trang chủ dạng slider + 2 thẻ: thêm 2 slide, đổi thẻ "Hợp tác phân phối" thành KOC & Cộng tác viên.
+    // Chỉ đổi thẻ side-2 nếu vẫn còn nội dung gốc (không đè chỉnh sửa của quản trị).
+    id: 103,
+    sql: `INSERT INTO banners (id, placement, eyebrow, title, sub, image, cta1_label, cta1_href, cta2_label, cta2_href, tone, icon, sort_order, active, created_at, updated_at) VALUES
+      ('hero-2', 'hero', 'Hộp quà Nhung Việt', 'Món quà sức khỏe trao người thân yêu',
+       'Hộp 3, 6 và 10 lọ × 30 ml sang trọng — phù hợp biếu tặng dịp lễ, Tết và làm quà doanh nghiệp.',
+       '/images/nv/cach-dung.jpg',
+       'Chọn hộp quà', '/#combo', 'Quà tặng doanh nghiệp', '/yeu-cau-bao-gia?loai=qua-tang', 'red', NULL, 2, 1, 0, 0),
+      ('hero-3', 'hero', 'Trang trại 200 ha tại Đắk Lắk', 'Từ đàn nai nuôi bán hoang dã trên cao nguyên',
+       'Tam Nông chủ động nguồn nguyên liệu và kiểm soát 13 công đoạn từ trang trại đến thành phẩm.',
+       '/images/nv/trang-trai-dong-co.jpg',
+       'Về Tam Nông', '/gioi-thieu', 'Quy trình 13 bước', '/quy-trinh-san-xuat', 'green', NULL, 3, 1, 0, 0)
+      ON CONFLICT (id) DO NOTHING;
+      UPDATE banners SET title = 'KOC & Cộng tác viên', sub = 'Chia sẻ sản phẩm, nhận hoa hồng mỗi đơn hàng',
+        cta1_label = 'Tham gia miễn phí', cta1_href = '/koc', tone = 'green', icon = 'trending-up'
+      WHERE id = 'side-2' AND title = 'Hợp tác phân phối';
+      UPDATE banners SET sub = 'Hộp quà 3, 6 và 10 lọ — báo giá theo số lượng', icon = 'gift'
+      WHERE id = 'side-1' AND sub = 'Hộp quà 3, 6 và 10 lọ × 30 ml';`,
   },
 ];
 

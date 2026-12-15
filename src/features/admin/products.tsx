@@ -35,6 +35,7 @@ interface FormState {
   thumb: string;
   short: string;
   description: string;
+  specs: string;
   active: boolean;
 }
 
@@ -42,7 +43,7 @@ function emptyForm(categories: Category[]): FormState {
   return {
     name: '',
     categorySlug: categories.length ? categories[0].slug : '',
-    brand: 'Việt Cam',
+    brand: 'Nhung Việt',
     price: '',
     priceOld: '',
     flashPrice: '',
@@ -52,6 +53,7 @@ function emptyForm(categories: Category[]): FormState {
     thumb: '',
     short: '',
     description: '',
+    specs: '',
     active: true,
   };
 }
@@ -60,7 +62,7 @@ function formFrom(product: AdminProduct): FormState {
   return {
     name: product.name || '',
     categorySlug: product.categorySlug || '',
-    brand: product.brand || 'Việt Cam',
+    brand: product.brand || 'Nhung Việt',
     price: product.price ? String(product.price) : '',
     priceOld: product.priceOld ? String(product.priceOld) : '',
     flashPrice: product.flashPrice ? String(product.flashPrice) : '',
@@ -70,6 +72,7 @@ function formFrom(product: AdminProduct): FormState {
     thumb: product.thumb || '',
     short: product.short || '',
     description: product.description || '',
+    specs: (product as any).specs || '',
     active: !!product.active,
   };
 }
@@ -80,8 +83,9 @@ const MIN_REAL_PRICE = 1000;
 /** Lý do nên kiểm tra lại trước khi cho khách thấy sản phẩm; rỗng = ổn. */
 function visibilityWarnings(price: number, stock: number): string[] {
   const warnings: string[] = [];
-  if (!(price >= MIN_REAL_PRICE)) warnings.push('Giá bán chỉ ' + money(price || 0) + ' — có thể vẫn là giá tạm.');
-  if (!(stock > 0)) warnings.push('Tồn kho bằng 0 — khách sẽ thấy sản phẩm nhưng không mua được.');
+  // Giá 0 = chưa công bố giá → web hiện "Liên hệ báo giá" (hợp lệ). Chỉ cảnh báo giá lẻ quá thấp.
+  if (price > 0 && price < MIN_REAL_PRICE) warnings.push('Giá bán chỉ ' + money(price) + ' — có thể vẫn là giá tạm.');
+  void stock;
   return warnings;
 }
 
@@ -184,6 +188,7 @@ function ProductForm({
       thumb: form.thumb.trim(),
       short: form.short.trim(),
       description: form.description.trim(),
+      specs: form.specs.trim(),
       active: form.active,
     };
     if (form.active && !(await confirmShow(body.name || 'sản phẩm', body.price, body.stock))) {
@@ -251,11 +256,8 @@ function ProductForm({
           <input className="input" id="ap-old" type="number" min={0} {...field('priceOld')} />
         </div>
         <div className="field">
-          <label>Giá Flash Sale</label>
-          <p className="tiny muted" style={{ margin: '8px 0 0' }}>
-            {'Đặt theo chương trình (giá, số suất, khung giờ) ở mục '}
-            <a href="/admin/flash-sale">Flash Sale</a>.
-          </p>
+          <label>Chưa có giá?</label>
+          <p className="tiny muted" style={{ margin: '8px 0 0' }}>Để giá bán = 0, website hiện “Liên hệ báo giá”.</p>
         </div>
       </div>
       <div className="grid-2">
@@ -263,15 +265,11 @@ function ProductForm({
           <label htmlFor="ap-stock">Tồn kho</label>
           <input className="input" id="ap-stock" type="number" min={0} {...field('stock')} />
         </div>
-        <div className="field">
-          <label htmlFor="ap-weight">Khối lượng tịnh (kg)</label>
-          <input className="input" id="ap-weight" type="number" min={0} step="0.1" placeholder="VD: 5" {...field('weightKg')} />
-        </div>
       </div>
       <div className="grid-2">
         <div className="field">
           <label htmlFor="ap-badge">Nhãn (tuỳ chọn)</label>
-          <input className="input" id="ap-badge" placeholder="BÁN CHẠY" {...field('badge')} />
+          <input className="input" id="ap-badge" placeholder="QUÀ TẶNG" {...field('badge')} />
         </div>
       </div>
       <div className="field vis-field">
@@ -339,6 +337,12 @@ function ProductForm({
       <div className="field">
         <label htmlFor="ap-desc">Mô tả chi tiết</label>
         <textarea className="textarea" id="ap-desc" {...field('description')} />
+        <span className="hint">Dòng trống tách đoạn; dòng bắt đầu “- ” thành gạch đầu dòng; dòng kết thúc “:” thành tiêu đề nhỏ.</span>
+      </div>
+      <div className="field">
+        <label htmlFor="ap-specs">Thông số</label>
+        <textarea className="textarea" id="ap-specs" rows={6} placeholder={'Quy cách: Hộp 3 lọ × 30 ml\nThành phần: Mật ong 90%, nhung nai 5%…\nHạn sử dụng: 24 tháng'} {...field('specs')} />
+        <span className="hint">Mỗi dòng “Tên: Giá trị” — hiện thành bảng ở trang sản phẩm.</span>
       </div>
       {error ? <div className="form-error" id="ap-error">{error}</div> : null}
     </Modal>
@@ -522,7 +526,7 @@ export function ProductsModule() {
                     </div>
                   </td>
                   <td>
-                    <b>{money(product.price)}</b>
+                    <b>{product.price > 0 ? money(product.price) : 'Liên hệ'}</b>
                   </td>
                   <td>{product.stock}</td>
                   <td>{product.sold}</td>

@@ -76,45 +76,6 @@ function describeAgent(ua) {
 }
 
 // ---------------------------------------------------------------- đăng ký
-
-async function signup(request, env) {
-  const ip = clientIp(request);
-  if (!(await checkRateLimit(request, 'signup:' + ip, 8, 300))) {
-    return bad('Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút', 429);
-  }
-  const body = await readJson(request);
-  if (!body) return bad('Dữ liệu không hợp lệ');
-
-  const email = cleanText(body.email, 160).toLowerCase();
-  const password = String(body.password || '');
-  const name = cleanText(body.name, 60);
-  if (!EMAIL_RE.test(email)) return bad('Email không hợp lệ');
-  const problem = passwordProblem(password);
-  if (problem) return bad(problem);
-  if (!name) return bad('Vui lòng nhập họ tên');
-
-  const existing = await env.DB.prepare('SELECT id FROM app_users WHERE email = ?').bind(email).first();
-  if (existing) return bad('Email này đã được đăng ký. Vui lòng đăng nhập.', 409);
-
-  const { hash, salt } = await hashPassword(password);
-  const id = crypto.randomUUID();
-  const now = nowSec();
-  await env.DB.prepare(
-    `INSERT INTO app_users (id, email, password_hash, salt, name, phone, role, ref_code, is_affiliate, tier, commission_rate, social, created_at, last_login_at)
-     VALUES (?,?,?,?,?,?,'customer',NULL,0,'ctv',8,NULL,?,?)`,
-  ).bind(id, email, hash, salt, name, cleanText(body.phone, 20) || null, now, now).run();
-  // Đăng ký luôn là KHÁCH LẺ — cấp sỉ / đại lý chỉ có sau khi được duyệt.
-  await setUserRoles(env, id, ['customer'], null);
-  await notify(env, { type: 'customer.new', module: 'khach-hang', title: 'Khách hàng mới đăng ký', body: name, link: '/admin/khach-hang', ref: id });
-
-  const user = await env.DB.prepare('SELECT * FROM app_users WHERE id = ?').bind(id).first();
-  const access = await loadAccess(env, id);
-  const session = await createSession(env, request, id, 'shop');
-  return tokenResponse(request, 'shop', session, { user: publicUser(user, access) });
-}
-
-// ---------------------------------------------------------------- đăng nhập
-
 async function login(request, env) {
   const body = await readJson(request);
   if (!body) return bad('Dữ liệu không hợp lệ');
@@ -272,7 +233,8 @@ export async function handle(request, env, segments) {
   const action = segments[1];
   const method = request.method;
 
-  if (action === 'signup' && method === 'POST') return signup(request, env);
+  // Site Nhung Việt không có tài khoản khách: không mở đăng ký. Tài khoản nhân viên tạo ở /admin/nhan-vien
+  // (hoặc tài khoản đầu tiên bằng `npm run admin -- <email>`).
   if (action === 'login' && method === 'POST') return login(request, env);
   if (action === 'refresh' && method === 'POST') return refresh(request, env);
   if (action === 'logout' && method === 'POST') return logout(request, env);

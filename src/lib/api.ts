@@ -156,7 +156,7 @@ export async function api<T = any>(path: string, options: RequestOptions = {}): 
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
   } catch (_) {
-    throw new ApiError('Không kết nối được tới Việt Cam. Vui lòng kiểm tra mạng.');
+    throw new ApiError('Không kết nối được máy chủ. Vui lòng kiểm tra mạng.');
   }
 
   let data: any = null;

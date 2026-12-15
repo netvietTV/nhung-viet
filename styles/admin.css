@@ -1,6 +1,6 @@
 /* ==========================================================================
    Việt Cam — Admin dashboard (khu quản trị riêng, tách khỏi giao diện bán hàng)
-   Dùng lại token màu của logo: đỏ #E2231A · lá #14A44D · dương #1257A8.
+   Dùng lại token màu của logo: đỏ #6b1d1a · lá #2f7a50 · dương #892d2b.
    ========================================================================== */
 
 .adm-shell {
@@ -16,7 +16,7 @@
   position: sticky;
   top: 0;
   height: 100vh;
-  background: linear-gradient(180deg, #0f2b4c 0%, #0b1d34 100%);
+  background: linear-gradient(180deg, #3a0f0e 0%, #2a0b0a 100%);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -58,7 +58,7 @@
   transition: 0.15s;
 }
 .adm-nav a:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
-.adm-nav a.active { background: var(--brand); color: #fff; font-weight: 600; box-shadow: 0 6px 16px rgba(226, 35, 26, 0.32); }
+.adm-nav a.active { background: var(--brand); color: #fff; font-weight: 600; box-shadow: 0 6px 16px rgba(82, 22, 20, 0.32); }
 .adm-nav a .badge {
   margin-left: auto;
   background: rgba(255, 255, 255, 0.18);
@@ -122,7 +122,7 @@
 .kpi.accent .k, .kpi.accent .s { color: rgba(255, 255, 255, 0.82); }
 .kpi.green { background: linear-gradient(135deg, #15803d 0%, #0e6132 100%); border: 0; color: #fff; }
 .kpi.green .k, .kpi.green .s { color: rgba(255, 255, 255, 0.82); }
-.kpi.blue { background: linear-gradient(135deg, #1257a8 0%, #0d3f7d 100%); border: 0; color: #fff; }
+.kpi.blue { background: linear-gradient(135deg, #892d2b 0%, #0d3f7d 100%); border: 0; color: #fff; }
 .kpi.blue .k, .kpi.blue .s { color: rgba(255, 255, 255, 0.82); }
 .kpi.dark { background: linear-gradient(135deg, #16233b 0%, #0b1424 100%); border: 0; color: #fff; }
 .kpi.dark .k, .kpi.dark .s { color: rgba(255, 255, 255, 0.7); }
@@ -328,9 +328,9 @@
   position: relative; overflow: hidden; color: #fff; padding: 40px 48px;
   display: flex; flex-direction: column; justify-content: space-between; gap: 32px;
   background:
-    radial-gradient(120% 80% at 0% 100%, rgba(20, 164, 77, 0.28), transparent 60%),
-    radial-gradient(90% 70% at 100% 0%, rgba(226, 35, 26, 0.22), transparent 55%),
-    linear-gradient(160deg, #0f2b4c 0%, #0a1f38 100%);
+    radial-gradient(120% 80% at 0% 100%, rgba(184, 136, 58, 0.28), transparent 60%),
+    radial-gradient(90% 70% at 100% 0%, rgba(82, 22, 20, 0.22), transparent 55%),
+    linear-gradient(160deg, #3a0f0e 0%, #0a1f38 100%);
 }
 .adm-login-brand-top { display: flex; align-items: center; gap: 12px; }
 .adm-login-brand-top b { display: block; font-size: 18px; letter-spacing: .2px; }
@@ -361,7 +361,7 @@
   border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--muted);
   transition: border-color .15s, box-shadow .15s;
 }
-.adm-login-input:focus-within { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(15, 43, 76, 0.12); color: var(--navy); }
+.adm-login-input:focus-within { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(16, 41, 31, 0.12); color: var(--navy); }
 .adm-login-input input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; color: var(--ink); height: 100%; min-width: 0; }
 .adm-login-eye { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 4px; display: flex; }
 .adm-login-eye:hover { color: var(--navy); }
@@ -394,11 +394,11 @@
 }
 .vis-thumb {
   position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 3px rgba(15, 43, 76, .25); transition: transform .18s;
+  background: #fff; box-shadow: 0 1px 3px rgba(16, 41, 31, .25); transition: transform .18s;
 }
-.vis-switch.on .vis-track { background: var(--green-600, #0e8039); }
+.vis-switch.on .vis-track { background: var(--green-600, #24613f); }
 .vis-switch.on .vis-thumb { transform: translateX(16px); }
-.vis-switch.on .vis-text { color: var(--green-600, #0e8039); }
+.vis-switch.on .vis-text { color: var(--green-600, #24613f); }
 .vis-text { font-size: 12.5px; font-weight: 600; }
 .vis-switch:focus-visible .vis-track { outline: 2px solid var(--navy); outline-offset: 2px; }
 .vis-field {
@@ -535,7 +535,7 @@
 .pe-card h4 { font-size: 13.5px; font-weight: 700; }
 .input-title { font-size: 20px; font-weight: 700; padding: 12px 14px; }
 .slug-input { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; }
-.slug-input:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(226, 35, 26, 0.1); }
+.slug-input:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(82, 22, 20, 0.1); }
 .slug-input span { padding: 0 2px 0 12px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .slug-input input { flex: 1; min-width: 0; border: 0; outline: none; padding: 10px 8px 10px 0; font-size: 13.5px; font-weight: 600; color: var(--ink); }
 .slug-input .link-btn { padding: 0 12px; color: var(--muted); }
@@ -553,7 +553,7 @@
 .pe-radio small { font-size: 11.5px; color: var(--muted); }
 
 .tag-box { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; background: #fff; min-height: 42px; }
-.tag-box:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(226, 35, 26, 0.1); }
+.tag-box:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(82, 22, 20, 0.1); }
 .tag-box input { flex: 1; min-width: 120px; border: 0; outline: none; font-size: 13px; padding: 4px 2px; }
 .tag-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--bg); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 12px; font-weight: 600; }
 .tag-chip button { border: 0; background: transparent; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); cursor: pointer; }
@@ -580,7 +580,7 @@
 /* ---- trình soạn thảo ---- */
 /* overflow để mặc định (visible): overflow:hidden sẽ làm thanh công cụ không dính được khi cuộn */
 .rte { border: 1px solid var(--line); border-radius: 12px; background: #fff; }
-.rte:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(226, 35, 26, 0.08); }
+.rte:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(82, 22, 20, 0.08); }
 .rte-toolbar { position: sticky; top: 115px; z-index: 5; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: #fafbfc; border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; }
 .rte-group { display: flex; gap: 2px; padding-right: 4px; margin-right: 2px; border-right: 1px solid var(--line); }
 .rte-group:last-of-type, .rte-right { border-right: 0; }
@@ -643,7 +643,7 @@
 .qrt-color code { font-size: 12px; color: var(--muted); }
 .qrt-preview { position: sticky; top: 76px; }
 .qrt-canvas { display: grid; place-items: center; min-height: 260px; background: repeating-conic-gradient(#f3f5f8 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: 12px; padding: 16px; }
-.qrt-svg svg { display: block; width: 100%; max-width: 280px; height: auto; box-shadow: 0 6px 20px rgba(15, 43, 76, 0.12); border-radius: 6px; }
+.qrt-svg svg { display: block; width: 100%; max-width: 280px; height: auto; box-shadow: 0 6px 20px rgba(16, 41, 31, 0.12); border-radius: 6px; }
 .qrt-link { margin-top: 10px; font-size: 12px; color: var(--muted); word-break: break-all; text-align: center; }
 .qrt-scan { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; margin-top: 8px; }
 .qrt-scan-ok { color: var(--green-600); }
@@ -935,7 +935,7 @@
   }
   .adm-tabbar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .adm-tabbar .active { color: var(--brand); }
-  .adm-tabbar .active svg { filter: drop-shadow(0 3px 6px rgba(226, 35, 26, 0.28)); }
+  .adm-tabbar .active svg { filter: drop-shadow(0 3px 6px rgba(82, 22, 20, 0.28)); }
   .toast-wrap { bottom: calc(80px + env(safe-area-inset-bottom)); left: 12px; right: 12px; justify-items: stretch; }
 
   /* Tiêu đề phân hệ + thanh công cụ: công cụ xuống dòng, ô tìm kiếm chiếm trọn hàng. */

@@ -171,7 +171,7 @@ function BannerModal({ banner, placement, sideSample, onClose, onSaved }: {
       {isHero ? (
         <div className="field">
           <label htmlFor="bn-eyebrow">Dòng chữ nhỏ phía trên (tuỳ chọn)</label>
-          <input className="input" id="bn-eyebrow" maxLength={60} placeholder="VD: Gạo Việt cho bữa cơm Việt" {...field('eyebrow')} />
+          <input className="input" id="bn-eyebrow" maxLength={60} placeholder="VD: Quà tặng cao cấp từ Tam Nông" {...field('eyebrow')} />
         </div>
       ) : null}
       <div className="field">
@@ -212,7 +212,7 @@ function BannerModal({ banner, placement, sideSample, onClose, onSaved }: {
       <div className="grid-2">
         <div className="field">
           <label htmlFor="bn-c1l">{isHero ? 'Nút chính — chữ' : 'Chữ liên kết'}</label>
-          <input className="input" id="bn-c1l" maxLength={40} placeholder="VD: Xem gạo đặc sản" {...field('cta1Label')} />
+          <input className="input" id="bn-c1l" maxLength={40} placeholder="VD: Xem sản phẩm" {...field('cta1Label')} />
         </div>
         <div className="field">
           <label htmlFor="bn-c1h">{isHero ? 'Nút chính — link' : 'Link khi bấm vào thẻ'}</label>

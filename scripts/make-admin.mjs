@@ -1,10 +1,13 @@
-// Cấp (hoặc thu hồi) quyền Quản trị cấp cao cho một tài khoản đã đăng ký trên site — dùng khi
-// không còn ai vào được /admin. Bình thường hãy phân quyền trong /admin/nhan-vien.
-//   npm run admin -- admin@vtvshop.vn            → thêm vai trò 'super_admin'
-//   npm run admin -- admin@vtvshop.vn --revoke   → gỡ mọi vai trò nhân viên (giữ cấp khách)
+// Tạo tài khoản Quản trị cấp cao đầu tiên (site Nhung Việt không có trang đăng ký cho khách), hoặc cấp /
+// thu hồi quyền cho tài khoản đã có. Bình thường hãy tạo nhân viên trong /admin/nhan-vien.
+//   npm run admin -- admin@nhungviet.com              → tạo (nếu chưa có, in mật khẩu ngẫu nhiên) + vai trò 'super_admin'
+//   npm run admin -- admin@nhungviet.com --revoke     → gỡ mọi vai trò nhân viên
+// Bảng dữ liệu được tạo ở request /api đầu tiên: chạy `npm run dev` và mở site một lần trước khi chạy lệnh này.
 // Dùng DATABASE_URL trong .env.local (local) — hoặc đặt DATABASE_URL của Supabase để chạy cho production.
 
+import crypto from 'node:crypto';
 import postgres from 'postgres';
+import { hashPassword } from '../server/lib/auth.js';
 
 const email = String(process.argv[2] || '').trim().toLowerCase();
 const revoke = process.argv.includes('--revoke');
@@ -19,7 +22,17 @@ if (!process.env.DATABASE_URL) {
 
 const sql = postgres(process.env.DATABASE_URL, { prepare: false, onnotice: () => {} });
 try {
-  const rows = await sql`SELECT id, email, name FROM app_users WHERE email = ${email}`;
+  let rows = await sql`SELECT id, email, name FROM app_users WHERE email = ${email}`;
+  let created = '';
+  if (!rows.length && !revoke) {
+    created = crypto.randomBytes(9).toString('base64url');
+    const { hash, salt } = await hashPassword(created);
+    const id = crypto.randomUUID();
+    const now = Math.floor(Date.now() / 1000);
+    await sql`INSERT INTO app_users (id, email, password_hash, salt, name, role, created_at)
+              VALUES (${id}, ${email}, ${hash}, ${salt}, ${'Quản trị'}, 'super_admin', ${now})`;
+    rows = await sql`SELECT id, email, name FROM app_users WHERE email = ${email}`;
+  }
   if (rows.length) {
     const id = rows[0].id;
     const now = Math.floor(Date.now() / 1000);
@@ -37,11 +50,12 @@ try {
     rows[0].role = revoke ? 'customer' : 'super_admin';
   }
   if (!rows.length) {
-    console.error('Không có tài khoản ' + email + '. Hãy đăng ký trên site trước rồi chạy lại.');
+    console.error('Không có tài khoản ' + email + '.');
     process.exitCode = 1;
   } else {
     console.log('Đã cập nhật: ' + rows[0].email + ' (' + rows[0].name + ') → role = ' + rows[0].role);
-    console.log('Người dùng cần đăng xuất rồi đăng nhập lại để thấy khu quản trị.');
+    if (created) console.log('Đã tạo tài khoản mới. Mật khẩu: ' + created + '  (đổi ngay sau khi đăng nhập /admin/login)');
+    else console.log('Người dùng cần đăng xuất rồi đăng nhập lại để thấy khu quản trị.');
   }
 } finally {
   await sql.end();

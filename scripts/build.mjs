@@ -6,6 +6,7 @@
 //  - index.html / admin.html được viết lại để trỏ đúng tên file có hash.
 //  - Thư viện UMD (React, ReactDOM, lucide) vào dist/vendor/*, font tự host vào dist/fonts/.
 import * as esbuild from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -76,6 +77,24 @@ function buildStyles() {
   }
 }
 
+// Giao diện khách (src/site/) viết bằng Tailwind CSS v4: biên dịch src/site.css → dist/styles/site-<hash>.css.
+// index.html trỏ /styles/site.css; buildHtml thay bằng tên có hash như các file CSS khác.
+function buildTailwind() {
+  const dir = path.join(out, 'styles');
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of fs.readdirSync(dir)) if (/^site-[0-9a-f]{10}\.css$/.test(f)) fs.rmSync(path.join(dir, f));
+  const tmp = path.join(dir, '.site.tmp.css');
+  const cli = path.join(root, 'node_modules/@tailwindcss/cli/dist/index.mjs');
+  const args = [cli, '-i', path.join(root, 'src/site.css'), '-o', tmp];
+  if (!watch) args.push('--minify');
+  execFileSync(process.execPath, args, { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+  const buf = fs.readFileSync(tmp);
+  fs.rmSync(tmp);
+  const file = 'styles/site-' + hashOf(buf) + '.css';
+  fs.writeFileSync(path.join(out, file), buf);
+  assetNames['styles/site.css'] = file;
+}
+
 function buildHtml() {
   // index.html = trang bán hàng, admin.html = trang quản trị (/admin).
   for (const [page, entry] of [['index.html', 'main'], ['admin.html', 'admin']]) {
@@ -93,25 +112,28 @@ function buildCdn() {
   copy(path.join(nm, 'react/umd/react.production.min.js'), path.join(cdn, 'react/umd/react.production.min.js'));
   copy(path.join(nm, 'react-dom/umd/react-dom.production.min.js'), path.join(cdn, 'react-dom/umd/react-dom.production.min.js'));
   copy(path.join(nm, 'lucide/dist/umd/lucide.min.js'), path.join(cdn, 'lucide/dist/umd/lucide.min.js'));
-  // Tạo mã QR ngay trên trình duyệt (poster bảo hiểm, phân hệ QR) — tự phục vụ, không phụ thuộc CDN ngoài.
-  copy(path.join(nm, 'qrcode-generator/qrcode.js'), path.join(cdn, 'qrcode-generator/qrcode.js'));
 }
 
-// Font Be Vietnam Pro tự host (không gọi Google Fonts): chép woff2 các cỡ 400–800 và sinh
-// dist/styles/fonts.css từ CSS của @fontsource (giữ unicode-range → trình duyệt chỉ tải bộ chữ cần dùng).
-const FONT_WEIGHTS = [400, 500, 600, 700, 800, 900];
+// Font tự host (không gọi Google Fonts): Be Vietnam Pro (chữ nội dung) + Montserrat (tiêu đề). Chép woff2 và
+// sinh dist/styles/fonts.css từ CSS của @fontsource (giữ unicode-range → trình duyệt chỉ tải bộ chữ cần dùng).
+const FONTS = [
+  { pkg: 'be-vietnam-pro', weights: [400, 500, 600, 700, 800, 900] },
+  { pkg: 'montserrat', weights: [500, 600, 700, 800] },
+];
 function buildFonts() {
-  const pkg = path.join(root, 'node_modules/@fontsource/be-vietnam-pro');
-  const dest = path.join(out, 'fonts/be-vietnam-pro');
-  let css = '/* Be Vietnam Pro — sinh tự động bởi scripts/build.mjs, không sửa tay */\n';
-  for (const weight of FONT_WEIGHTS) {
-    const source = fs.readFileSync(path.join(pkg, weight + '.css'), 'utf8');
-    css += source
-      .replace(/,\s*url\(\.\/files\/[^)]+\.woff\) format\('woff'\)/g, '')
-      .replace(/url\(\.\/files\/([^)]+\.woff2)\)/g, (_, file) => {
-        copy(path.join(pkg, 'files', file), path.join(dest, file));
-        return 'url(/fonts/be-vietnam-pro/' + file + ')';
-      });
+  let css = '/* Font tự host — sinh tự động bởi scripts/build.mjs, không sửa tay */\n';
+  for (const font of FONTS) {
+    const pkg = path.join(root, 'node_modules/@fontsource', font.pkg);
+    const dest = path.join(out, 'fonts', font.pkg);
+    for (const weight of font.weights) {
+      const source = fs.readFileSync(path.join(pkg, weight + '.css'), 'utf8');
+      css += source
+        .replace(/,\s*url\(\.\/files\/[^)]+\.woff\) format\('woff'\)/g, '')
+        .replace(/url\(\.\/files\/([^)]+\.woff2)\)/g, (_, file) => {
+          copy(path.join(pkg, 'files', file), path.join(dest, file));
+          return 'url(/fonts/' + font.pkg + '/' + file + ')';
+        });
+    }
   }
   fs.mkdirSync(path.join(out, 'styles'), { recursive: true });
   fs.writeFileSync(path.join(out, 'styles/fonts.css'), css);
@@ -130,6 +152,7 @@ async function buildAll() {
   buildFonts();
   buildPublic();
   buildStyles();
+  buildTailwind();
   await buildScripts();
   buildHtml();
   console.log('[build] xong →', path.relative(root, out), Object.values(assetNames).filter((n) => n.endsWith('.js')).join(', '));
@@ -145,7 +168,8 @@ if (watch) {
     timer = setTimeout(async () => {
       try {
         if (what === 'styles') buildStyles();
-        else await buildScripts();
+        else if (what === 'html') { /* chỉ viết lại HTML */ }
+        else { buildTailwind(); await buildScripts(); }
         buildHtml();
         console.log('[build] cập nhật', what);
       } catch (e) {

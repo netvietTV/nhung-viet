@@ -1,6 +1,5 @@
-// Router khu quản trị — giữ nguyên toàn bộ endpoint cũ (/api/admin/overview, /products, /orders)
-// và mở rộng sang các phân hệ của dashboard: tồn kho, khách hàng, vận chuyển, marketing,
-// nội dung, chương trình bảo hiểm, QR, đại lý, phí bảo hiểm, đối soát, báo cáo, nhân viên, nhật ký.
+// Router khu quản trị Nhung Việt: tổng quan, yêu cầu khách gửi, sản phẩm, banner, bài viết,
+// nhân viên, phân quyền, nhật ký, sao lưu.
 //
 // File này làm 3 việc trước khi giao cho phân hệ: (1) xác thực nhân viên, (2) kiểm tra quyền theo
 // bộ phận (server/lib/roles.js), (3) ghi nhật ký mọi thao tác thay đổi dữ liệu (server/lib/audit.js).
@@ -10,25 +9,17 @@ import { bad } from '../lib/http.js';
 import { can, modulesForEndpoint } from '../lib/roles.js';
 import { describe, writeAudit } from '../lib/audit.js';
 import * as catalog from './admin/catalog.js';
-import * as sales from './admin/sales.js';
-import * as insurance from './admin/insurance.js';
-import * as marketing from './admin/marketing.js';
-import * as reports from './admin/reports.js';
+import * as overview from './admin/overview.js';
+import * as leads from './admin/leads.js';
+import * as orders from './admin/shop-orders.js';
 import * as dump from './admin/export.js';
 import * as staff from './admin/staff.js';
 import * as banners from './admin/banners.js';
 import * as posts from './admin/posts.js';
-import * as flashSales from './admin/flash-sales.js';
 import * as roles from './admin/roles.js';
-import * as customers from './admin/customers.js';
-import * as partners from './admin/partners.js';
-import * as pricing from './admin/pricing.js';
-import * as quotations from './admin/quotations.js';
-import * as credit from './admin/credit.js';
-import * as payments from './admin/payments.js';
 import * as notifications from './admin/notifications.js';
 
-const MODULES = [reports, catalog, sales, customers, partners, pricing, quotations, credit, payments, insurance, marketing, dump, staff, roles, banners, posts, flashSales];
+const MODULES = [overview, orders, leads, catalog, dump, staff, roles, banners, posts];
 
 /** GET cũng ghi nhật ký với các API nhạy cảm: tải toàn bộ dữ liệu ra ngoài. */
 const AUDITED_READS = new Set(['export']);
@@ -50,8 +41,7 @@ export async function handle(request, env, segments, url) {
   const modules = modulesForEndpoint(rest, method);
   const allowed = modules.some((key) => can(guard.permissions, key, level));
   const mutating = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
-  // Tải tài liệu hồ sơ công nợ (giấy phép, báo cáo tài chính…) cũng ghi nhật ký: ai đã xem tài liệu nào.
-  const audited = mutating || AUDITED_READS.has(rest[0]) || (rest[0] === 'credit-applications' && rest[2] === 'files');
+  const audited = mutating || AUDITED_READS.has(rest[0]);
   const actor = guard.user ? { ...guard.user, role: guard.role } : { id: 'owner', email: 'owner@nexrall', role: 'admin' };
 
   let body;

@@ -15,10 +15,10 @@ export interface SeoInput {
 }
 
 export const DEFAULT_SEO: SeoInput = {
-  title: 'Việt Cam — Gạo Việt, gửi trọn an tâm trong từng túi gạo',
+  title: 'Nhung Việt — Nhung nai Mật ong Đông trùng hạ thảo | Tam Nông',
   description:
-    'Việt Cam — cửa hàng gạo trực tuyến: gạo đặc sản ST25, gạo thơm hàng ngày, gạo lứt, gạo nếp, combo tiết kiệm và quà tặng. Mua túi gạo 2kg hoặc 5kg nhận quyền lợi bảo hiểm 01 tháng.',
-  image: '/images/hero-1.jpg',
+    'Nhung Việt – thương hiệu của Công ty Cổ phần Tam Nông: Nhung nai Mật ong Đông trùng hạ thảo (hộp 3, 6, 10 lọ × 30 ml), nhung nai tươi, nhung nai khô, mật ong Safari. Nhung nai từ trang trại 200 ha tại Đắk Lắk.',
+  image: '/images/nv/banner-nhung-nai.jpg',
 };
 
 function absolute(src: string): string {
@@ -56,7 +56,7 @@ function setLink(rel: string, href: string): void {
 }
 
 export function setSeo(input: SeoInput): void {
-  const title = /việt cam/i.test(input.title) ? input.title : input.title + ' | ' + BRAND.name;
+  const title = /nhung việt/i.test(input.title) ? input.title : input.title + ' | ' + BRAND.name;
   const description = input.description || DEFAULT_SEO.description || '';
   const url = input.path ? absolute(input.path) : location.origin + location.pathname;
   document.title = title;

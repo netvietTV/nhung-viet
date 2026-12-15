@@ -128,7 +128,7 @@ export function NotificationBell() {
     return () => { stopped = true; window.clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [poll]);
 
-  // Số chưa đọc trên tiêu đề tab: "(3) Quản trị Việt Cam".
+  // Số chưa đọc trên tiêu đề tab: "(3) Quản trị Nhung Việt".
   React.useEffect(() => {
     const base = document.title.replace(/^\(\d+\+?\)\s*/, '');
     document.title = unread > 0 ? '(' + (unread > 99 ? '99+' : unread) + ') ' + base : base;

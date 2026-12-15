@@ -60,7 +60,7 @@ export function AdminLogin({ next }: { next?: string }) {
           </div>
         </div>
         <div className="adm-login-brand-copy">
-          <h2>Quản trị cửa hàng gạo Việt Cam</h2>
+          <h2>Quản trị website Nhung Việt</h2>
           <p>Sản phẩm, tồn kho, đơn hàng, vận chuyển, chương trình bảo hiểm và báo cáo — một nơi duy nhất.</p>
           <ul>
             <li><Icon name="package" size={16} /> Catalogue &amp; tồn kho theo thời gian thực</li>

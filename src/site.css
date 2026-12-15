@@ -1,0 +1,123 @@
+/* ==========================================================================
+   NHUNG VIỆT — giao diện khách viết bằng Tailwind CSS v4 (build: scripts/build.mjs → dist/styles/site-<hash>.css).
+   Bảng màu theo bao bì hộp Nhung nai Mật ong (đỏ đô + vàng đồng + kem):
+     brand = đỏ đô theo bao bì Nhung Việt #6B1D1A (màu chính: header, nút, footer) — đổi màu chính chỉ cần sửa dải này
+     moss  = xanh rêu (màu phụ: trang trại, thiên nhiên, trạng thái thành công)
+     gold  = vàng đồng #B8883A / #C8A46A (điểm nhấn, đường kẻ, số liệu lớn)
+     wine  = đỏ tươi hơn (giá bán, nhãn giảm giá, lưu ý)
+     cream = nền kem #F6F1E9
+   Chỉ quét class trong src/site/ (khu quản trị /admin dùng CSS riêng ở styles/).
+   ========================================================================== */
+
+@import "tailwindcss" source(none);
+@source "./site";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-display: 'Montserrat', 'Be Vietnam Pro', -apple-system, 'Segoe UI', Arial, sans-serif;
+
+  /* Màu chính = đỏ đô của hộp Nhung Việt (bao bì). */
+  --color-brand-50: #fbf2f0;
+  --color-brand-100: #f6e2de;
+  --color-brand-200: #ecc4bc;
+  --color-brand-300: #dc9a8e;
+  --color-brand-400: #c4685b;
+  --color-brand-500: #a53e33;
+  --color-brand-600: #8f2c25;
+  --color-brand-700: #7c231f;
+  --color-brand-800: #6b1d1a;
+  --color-brand-900: #521614;
+  --color-brand-950: #340d0c;
+
+  /* Màu phụ = xanh rêu (slide Tam Nông) — dùng cho phần trang trại / thiên nhiên / trạng thái tốt. */
+  --color-moss-50: #eef4f0;
+  --color-moss-100: #dfeae2;
+  --color-moss-200: #c2d6c8;
+  --color-moss-300: #94b59d;
+  --color-moss-400: #66926f;
+  --color-moss-500: #3f6b4f;
+  --color-moss-600: #2c5640;
+  --color-moss-700: #214634;
+  --color-moss-800: #1a3c2d;
+  --color-moss-900: #122b20;
+  --color-moss-950: #0a1c14;
+
+  --color-gold-50: #faf5ea;
+  --color-gold-100: #f3e8d0;
+  --color-gold-200: #e8d4a8;
+  --color-gold-300: #d8b77c;
+  --color-gold-400: #c8a46a;
+  --color-gold-500: #b8883a;
+  --color-gold-600: #9a6f2b;
+  --color-gold-700: #7a5622;
+
+  --color-wine-50: #f9eeed;
+  --color-wine-100: #f0dedc;
+  --color-wine-500: #c0392b;
+  --color-wine-600: #b3261e;
+  --color-wine-700: #8c1d17;
+
+  --color-cream: #f6f1e9;
+  --color-cream-200: #efe7da;
+  --color-ink: #2b211f;
+  --color-line: #e7dfd2;
+
+  --shadow-card: 0 1px 2px rgba(82, 22, 20, 0.06), 0 4px 16px rgba(82, 22, 20, 0.06);
+  --shadow-lift: 0 18px 40px rgba(82, 22, 20, 0.16);
+
+  --animate-fade-in: fade-in 0.25s ease-out;
+  --animate-marquee: marquee var(--marquee-duration, 40s) linear infinite;
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-cream font-sans text-[15px] leading-relaxed text-ink antialiased; }
+  ::selection { @apply bg-gold-200 text-brand-900; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-gold-500; }
+}
+
+@layer components {
+  /* Nút dùng chung — viết thành component vì lặp lại ở mọi trang. */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold
+      transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary { @apply bg-brand-800 text-white hover:bg-brand-900; }
+  .btn-gold { @apply bg-gold-500 text-brand-950 hover:bg-gold-400; }
+  .btn-outline { @apply border border-brand-800 bg-white text-brand-800 hover:bg-brand-50; }
+  .btn-ghost-light { @apply border border-white/40 text-white hover:bg-white/10; }
+  .btn-lg { @apply px-6 py-3 text-base; }
+
+  .field-label { @apply mb-1.5 block text-[13px] font-semibold text-ink; }
+  .field-input {
+    @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14.5px] text-ink outline-none
+      transition placeholder:text-stone-400 focus:border-brand-700 focus:ring-3 focus:ring-brand-800/15;
+  }
+
+  /* Tiêu đề khu vực kiểu slide: chữ có chân, xanh rêu, vạch vàng đồng phía trên. */
+  .kicker { @apply text-[13px] font-semibold text-gold-600; }
+  .section-title { @apply font-display text-[24px] leading-tight font-bold tracking-[-0.01em] text-brand-800 sm:text-[30px]; }
+  .gold-rule { @apply block h-[3px] w-14 rounded-full bg-gold-500; }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* Dải logo chạy ngang: dừng khi rê chuột / chạm, tắt khi người dùng giảm chuyển động. */
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; flex-wrap: wrap; justify-content: center; width: 100%; }
+  .marquee-track > [aria-hidden='true'] { display: none; }
+}

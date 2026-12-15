@@ -4,13 +4,17 @@ import { json, bad, cleanText, clampInt, number, cacheDel } from '../../lib/http
 import { paging, searchTerm, nowSeconds, CACHE_KEYS } from '../../lib/admin.js';
 import { saveImage } from '../media.js';
 
-/** Bộ ảnh sản phẩm (trang chi tiết): chỉ link nội bộ /api/media/… hoặc https://, tối đa 8, không trùng;
- *  ảnh đại diện luôn đứng đầu. */
+/** Ảnh hợp lệ: ảnh tải lên (/api/media/…), ảnh có sẵn của site (/images/…) hoặc https://. */
+export function okImageUrl(url) {
+  return url.startsWith('/api/media/') || url.startsWith('https://') || /^\/images\/[\w/-]+\.(jpe?g|png|webp)$/i.test(url);
+}
+
+/** Bộ ảnh sản phẩm (trang chi tiết): tối đa 8, không trùng; ảnh đại diện luôn đứng đầu. */
 function galleryOf(list, thumb) {
   const out = [];
   const push = (value) => {
     const url = String(value || '').trim().slice(0, 500);
-    if (!url || !(url.startsWith('/api/media/') || url.startsWith('https://'))) return;
+    if (!url || !okImageUrl(url)) return;
     if (!out.includes(url)) out.push(url);
   };
   push(thumb);
@@ -25,14 +29,15 @@ function parseImages(raw) {
 function productPayload(body) {
   const name = cleanText(body.name, 160);
   const categorySlug = cleanText(body.categorySlug || body.category, 60);
-  const price = Math.round(number(body.price, 0));
+  // Giá 0 = chưa công bố giá → trang sản phẩm hiện "Liên hệ báo giá".
+  const price = Math.max(0, Math.round(number(body.price, 0)));
   const priceOld = Math.round(number(body.priceOld, 0));
   const flashPrice = Math.round(number(body.flashPrice, 0));
   const stock = clampInt(body.stock, 0, 100000, 100);
   return {
     name,
     categorySlug,
-    brand: cleanText(body.brand, 60) || 'Việt Cam',
+    brand: cleanText(body.brand, 60) || 'Nhung Việt',
     price,
     priceOld: priceOld > 0 ? priceOld : null,
     flashPrice: flashPrice > 0 ? flashPrice : null,
@@ -41,6 +46,8 @@ function productPayload(body) {
     badge: cleanText(body.badge, 20),
     short: cleanText(body.short, 300),
     description: cleanText(body.description, 4000),
+    // Thông số hiển thị thành bảng ở trang sản phẩm: mỗi dòng "Tên: Giá trị".
+    specs: cleanText(body.specs, 3000),
     stock,
     // Khối lượng tịnh một đơn vị (kg) — dùng cho điều kiện bảo hiểm "túi từ X kg". Trống = chưa khai báo.
     weightKg: (() => { const w = number(body.weightKg, 0); return w > 0 && w <= 1000 ? Math.round(w * 100) / 100 : null; })(),
@@ -80,7 +87,7 @@ async function listProducts(request, env, url) {
       id: p.id, name: p.name, categorySlug: p.category_slug, brand: p.brand,
       price: p.price, priceOld: p.price_old, flashPrice: p.flash_price, thumb: p.thumb,
       stock: p.stock, sold: p.sold, active: p.active !== 0, badge: p.badge || '',
-      short: p.short || '', description: p.description || '',
+      short: p.short || '', description: p.description || '', specs: p.specs || '',
       weightKg: p.weight_kg === null || p.weight_kg === undefined ? null : Number(p.weight_kg),
     })),
     total,
@@ -96,7 +103,6 @@ async function createProduct(request, env) {
   const data = productPayload(body);
   if (!data.name) return bad('Vui lòng nhập tên sản phẩm');
   if (!data.categorySlug) return bad('Vui lòng chọn danh mục');
-  if (!(data.price > 0)) return bad('Giá bán phải lớn hơn 0');
   if (!data.thumb) return bad('Vui lòng nhập link ảnh sản phẩm');
 
   const category = await env.DB.prepare('SELECT slug FROM categories WHERE slug = ?').bind(data.categorySlug).first();
@@ -109,12 +115,12 @@ async function createProduct(request, env) {
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO products (id, slug, name, category_slug, brand, price, price_old, flash_price, is_flash,
-        thumb, images, badge, short, description, sold, rating, review_count, stock, active, sort_index, created_at, weight_kg)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,5,0,?,?,?,?,?)`,
+        thumb, images, badge, short, description, sold, rating, review_count, stock, active, sort_index, created_at, weight_kg, specs)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,5,0,?,?,?,?,?,?)`,
     ).bind(
       id, id, data.name, data.categorySlug, data.brand, data.price, data.priceOld, data.flashPrice, data.isFlash,
       data.thumb, JSON.stringify(galleryOf(body.images, data.thumb)), data.badge, data.short, data.description || data.short,
-      data.stock, data.active, Number((maxRow && maxRow.m) || 0) + 1, now, data.weightKg,
+      data.stock, data.active, Number((maxRow && maxRow.m) || 0) + 1, now, data.weightKg, data.specs || null,
     ),
     env.DB.prepare(
       `INSERT INTO inventory_movements (id, product_id, product_name, kind, qty, stock_after, note, created_at)
@@ -150,6 +156,7 @@ async function updateProduct(request, env, id, url) {
     badge: body.badge !== undefined ? body.badge : existing.badge,
     short: body.short !== undefined ? body.short : existing.short,
     description: body.description !== undefined ? body.description : existing.description,
+    specs: body.specs !== undefined ? body.specs : existing.specs,
     stock: body.stock !== undefined ? body.stock : existing.stock,
     active: body.active !== undefined ? body.active : existing.active,
     weightKg: body.weightKg !== undefined ? body.weightKg : existing.weight_kg,
@@ -164,10 +171,10 @@ async function updateProduct(request, env, id, url) {
 
   await env.DB.prepare(
     `UPDATE products SET name = ?, category_slug = ?, brand = ?, price = ?, price_old = ?, flash_price = ?,
-      is_flash = ?, thumb = ?, images = ?, badge = ?, short = ?, description = ?, stock = ?, active = ?, weight_kg = ? WHERE id = ?`,
+      is_flash = ?, thumb = ?, images = ?, badge = ?, short = ?, description = ?, stock = ?, active = ?, weight_kg = ?, specs = ? WHERE id = ?`,
   ).bind(
     data.name, data.categorySlug, data.brand, data.price, data.priceOld, data.flashPrice,
-    data.isFlash, data.thumb, JSON.stringify(images), data.badge, data.short, data.description, data.stock, data.active, data.weightKg, id,
+    data.isFlash, data.thumb, JSON.stringify(images), data.badge, data.short, data.description, data.stock, data.active, data.weightKg, data.specs || null, id,
   ).run();
 
   await cacheDel(env, CACHE_KEYS);

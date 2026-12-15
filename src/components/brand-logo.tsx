@@ -1,8 +1,8 @@
 import { BRAND, LOGO_RATIO, LOGO_URL } from '../lib/brand.ts';
 
 /**
- * Mark (kim cương vàng + lá xanh) cắt ra từ file logo chính thức.
- * `tile` bọc mark trong ô trắng bo góc để dùng được trên nền tối (header, footer).
+ * Logo Nhung Việt (đầu nai vàng đồng). `tile` bọc logo trong ô trắng bo góc như khung logo trên slide,
+ * để logo vàng đồng vẫn nổi trên nền xanh rêu (header, footer).
  */
 export function BrandMark({ size = 34, tile = false }: { size?: number; tile?: boolean }) {
   const mark = (
@@ -34,7 +34,7 @@ export function BrandLockup({
   );
 }
 
-/** Logo chính thức nguyên bản (mark + wordmark + tagline) — dùng trên nền sáng. */
+/** Logo nguyên bản — dùng trên nền sáng. */
 export function BrandFull({ width = 200, className = '' }: { width?: number; className?: string }) {
   const height = Math.round((width * LOGO_RATIO.height) / LOGO_RATIO.width);
   return (

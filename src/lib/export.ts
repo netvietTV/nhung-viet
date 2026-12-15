@@ -111,7 +111,7 @@ export function printReport(options: PrintOptions): void {
   const html =
     '<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>' + esc(title) + '</title><style>' +
     'body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1d2129;margin:24px;font-size:12px}' +
-    'h1{font-size:17px;margin:0 0 2px;color:#e2231a}' +
+    'h1{font-size:17px;margin:0 0 2px;color:#173c2f}' +
     '.sub{font-size:11px;color:#6b7280;margin-bottom:14px}' +
     'table{width:100%;border-collapse:collapse;font-size:11px}' +
     'th{background:#f1f3f6;text-align:left;padding:6px 7px;border:1px solid #dfe3e8;font-size:10.5px;text-transform:uppercase;letter-spacing:.03em}' +

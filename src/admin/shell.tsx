@@ -10,27 +10,10 @@ import { BRAND } from '../lib/brand.ts';
 import { navigate } from '../lib/router.ts';
 import { NotificationBell } from './notifications.tsx';
 import { DashboardModule } from '../features/admin/dashboard.tsx';
+import { LeadsModule } from '../features/admin/leads.tsx';
+import { ShopOrdersModule } from '../features/admin/shop-orders.tsx';
 import { ProductsModule } from '../features/admin/products.tsx';
-import { InventoryModule } from '../features/admin/inventory.tsx';
-import { OrdersModule } from '../features/admin/orders.tsx';
-import { CustomersModule } from '../features/admin/customers.tsx';
-import { PartnersModule } from '../features/admin/partners.tsx';
-import { PricingModule } from '../features/admin/pricing.tsx';
-import { QuotationsModule } from '../features/admin/quotations.tsx';
-import { CreditModule } from '../features/admin/credit.tsx';
-import { PaymentSettingsModule } from '../features/admin/payments.tsx';
-import { ShippingModule } from '../features/admin/shipping.tsx';
-import { MarketingModule } from '../features/admin/marketing.tsx';
-import { ContentModule } from '../features/admin/content.tsx';
 import { PostsModule } from '../features/admin/posts.tsx';
-import { QrToolModule } from '../features/admin/qr-tool.tsx';
-import { AgentsModule } from '../features/admin/agents.tsx';
-import { FlashSalesModule } from '../features/admin/flash-sales.tsx';
-import { ProgramsModule } from '../features/admin/programs.tsx';
-import { QrModule } from '../features/admin/qr.tsx';
-import { PremiumsModule } from '../features/admin/premiums.tsx';
-import { ReconciliationModule } from '../features/admin/reconciliation.tsx';
-import { ReportsModule } from '../features/admin/reports.tsx';
 import { StaffModule } from '../features/admin/staff.tsx';
 import { RolesModule } from '../features/admin/roles.tsx';
 import { BannersModule } from '../features/admin/banners.tsx';
@@ -50,41 +33,30 @@ interface ModuleDef {
 
 const MODULES: ModuleDef[] = [
   { key: 'dashboard', label: 'Tổng quan', icon: 'layout-grid', group: 'Tổng quan', render: () => <DashboardModule /> },
-  { key: 'san-pham', label: 'Sản phẩm', icon: 'package', group: 'Bán hàng', render: () => <ProductsModule /> },
-  { key: 'ton-kho', label: 'Tồn kho', icon: 'warehouse', group: 'Bán hàng', render: () => <InventoryModule /> },
   {
     key: 'don-hang',
     label: 'Đơn hàng',
     icon: 'shopping-cart',
-    group: 'Bán hàng',
-    render: (query) => <OrdersModule initialStatus={query.status || ''} initialQuery={(query.q || '').slice(0, 60)} />,
+    group: 'Kinh doanh',
+    render: (query) => <ShopOrdersModule initialStatus={query.status || ''} />,
   },
-  { key: 'bao-gia', label: 'Yêu cầu báo giá', icon: 'file-signature', group: 'Bán hàng', render: () => <QuotationsModule /> },
-  { key: 'cong-no', label: 'Công nợ', icon: 'wallet', group: 'Bán hàng', render: () => <CreditModule /> },
-  { key: 'khach-hang', label: 'Khách hàng', icon: 'users', group: 'Bán hàng', render: () => <CustomersModule /> },
-  { key: 'van-chuyen', label: 'Vận chuyển', icon: 'truck', group: 'Bán hàng', render: () => <ShippingModule /> },
-  { key: 'marketing', label: 'Marketing', icon: 'megaphone', group: 'Tăng trưởng', render: () => <MarketingModule /> },
-  { key: 'flash-sale', label: 'Flash Sale', icon: 'zap', group: 'Tăng trưởng', render: () => <FlashSalesModule /> },
-  { key: 'banner', label: 'Banner trang chủ', icon: 'gallery-horizontal', group: 'Tăng trưởng', render: () => <BannersModule /> },
-  { key: 'bai-viet', label: 'Bài viết', icon: 'newspaper', group: 'Tăng trưởng', render: () => <PostsModule /> },
-  { key: 'tao-qr', label: 'Tạo mã QR', icon: 'scan-qr-code', group: 'Tăng trưởng', render: () => <QrToolModule /> },
-  { key: 'noi-dung', label: 'Trang thông tin', icon: 'file-text', group: 'Tăng trưởng', render: () => <ContentModule /> },
-  { key: 'dai-ly', label: 'Đại lý & KOC', icon: 'handshake', group: 'Tăng trưởng', render: () => <AgentsModule /> },
-  { key: 'doi-tac', label: 'Hồ sơ đối tác', icon: 'file-check', group: 'Tăng trưởng', render: () => <PartnersModule /> },
-  { key: 'bang-gia', label: 'Bảng giá sỉ', icon: 'tags', group: 'Tăng trưởng', render: () => <PricingModule /> },
-  { key: 'chuong-trinh', label: 'Chương trình bảo hiểm', icon: 'shield', group: 'Bảo hiểm', render: () => <ProgramsModule /> },
-  { key: 'qr', label: 'QR & suất bảo hiểm', icon: 'qr-code', group: 'Bảo hiểm', render: () => <QrModule /> },
-  { key: 'phi-bao-hiem', label: 'Phí bảo hiểm', icon: 'receipt', group: 'Bảo hiểm', render: () => <PremiumsModule /> },
-  { key: 'doi-soat', label: 'Đối soát', icon: 'scale', group: 'Tài chính', render: () => <ReconciliationModule /> },
-  { key: 'bao-cao', label: 'Báo cáo', icon: 'table', group: 'Tài chính', render: () => <ReportsModule /> },
+  {
+    key: 'yeu-cau',
+    label: 'Yêu cầu khách hàng',
+    icon: 'inbox',
+    group: 'Kinh doanh',
+    render: (query) => <LeadsModule initialStatus={query.status || ''} initialType={query.type || ''} />,
+  },
+  { key: 'san-pham', label: 'Sản phẩm', icon: 'package', group: 'Kinh doanh', render: () => <ProductsModule /> },
+  { key: 'banner', label: 'Banner trang chủ', icon: 'gallery-horizontal', group: 'Nội dung', render: () => <BannersModule /> },
+  { key: 'bai-viet', label: 'Bài viết', icon: 'newspaper', group: 'Nội dung', render: () => <PostsModule /> },
   { key: 'nhan-vien', label: 'Nhân viên', icon: 'users-round', group: 'Hệ thống', render: () => <StaffModule /> },
   { key: 'phan-quyen', label: 'Vai trò & phân quyền', icon: 'key-round', group: 'Hệ thống', render: () => <RolesModule /> },
   { key: 'nhat-ky', label: 'Nhật ký thao tác', icon: 'scroll-text', group: 'Hệ thống', render: () => <AuditModule /> },
-  { key: 'thanh-toan', label: 'Thanh toán', icon: 'landmark', group: 'Cài đặt', render: () => <PaymentSettingsModule /> },
   { key: 'sao-luu', label: 'Sao lưu dữ liệu', icon: 'database-backup', group: 'Hệ thống', render: () => <BackupModule /> },
 ];
 
-const GROUPS = ['Tổng quan', 'Bán hàng', 'Tăng trưởng', 'Bảo hiểm', 'Tài chính', 'Hệ thống', 'Cài đặt'];
+const GROUPS = ['Tổng quan', 'Kinh doanh', 'Nội dung', 'Hệ thống'];
 
 export function moduleHref(key: string): string {
   return key === 'dashboard' ? '/admin' : '/admin/' + key;
@@ -104,7 +76,7 @@ interface ShellProps {
 let navScrollTop = 0;
 
 /** Các mục trên thanh tab dưới đáy (điện thoại) — lấy theo thứ tự này, bỏ mục không có quyền xem. */
-const TAB_KEYS = ['dashboard', 'don-hang', 'san-pham', 'khach-hang', 'bao-gia', 'bao-cao'];
+const TAB_KEYS = ['dashboard', 'don-hang', 'yeu-cau', 'san-pham', 'bai-viet'];
 
 /**
  * Trên điện thoại, bảng dữ liệu hiện thành từng thẻ: mỗi ô cần biết tên cột của nó.

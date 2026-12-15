@@ -26,14 +26,15 @@ try {
 
 // ---------- 1. Postgres ----------
 try {
-  const [row] = await env._sql`SELECT version() AS v, current_database() AS db`;
+  const row = await env.DB.prepare('SELECT version() AS v, current_database() AS db').first();
   ok('kết nối được: ' + row.db + ' — ' + String(row.v).split(' ').slice(0, 2).join(' '));
   await migrate(env);
-  const [{ n }] = await env._sql`SELECT COUNT(*)::int AS n FROM _nx_migrations`;
-  const [{ t }] = await env._sql`
-    SELECT COUNT(*)::int AS t FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
+  const { n } = await env.DB.prepare('SELECT COUNT(*)::int AS n FROM _nx_migrations').first();
+  const { t } = await env.DB.prepare(
+    "SELECT COUNT(*)::int AS t FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'",
+  ).first();
   ok('migration xong: ' + n + ' phiên bản, ' + t + ' bảng');
-  const [{ c }] = await env._sql`SELECT COUNT(*)::int AS c FROM categories`;
+  const { c } = await env.DB.prepare('SELECT COUNT(*)::int AS c FROM categories').first();
   ok('danh mục: ' + c);
 } catch (error) {
   bad('Postgres lỗi: ' + error.message);
@@ -51,6 +52,19 @@ if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
 } else {
   const key = 'healthcheck/' + Date.now() + '.txt';
   try {
+    // Tạo bucket ảnh nếu project mới chưa có (riêng tư: ảnh được phục vụ qua /api/media/<key>).
+    const bucket = process.env.SUPABASE_STORAGE_BUCKET || 'media';
+    const root = process.env.SUPABASE_URL.replace(/\/+$/, '') + '/storage/v1/';
+    const found = await fetch(root + 'bucket/' + encodeURIComponent(bucket), { headers: storage.headers });
+    if (!found.ok) {
+      const made = await fetch(root + 'bucket', {
+        method: 'POST',
+        headers: { ...storage.headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: bucket, name: bucket, public: false }),
+      });
+      if (made.ok || made.status === 409) ok('đã tạo bucket "' + bucket + '"');
+      else bad('không tạo được bucket "' + bucket + '": ' + made.status + ' ' + (await made.text()).slice(0, 160));
+    }
     await storage.put(key, new TextEncoder().encode('ok'), { httpMetadata: { contentType: 'text/plain' } });
     const obj = await storage.get(key);
     const text = obj ? await new Response(obj.body).text() : null;
@@ -63,4 +77,4 @@ if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
   }
 }
 
-await env._sql.end();
+if (env._sql && typeof env._sql.end === 'function') await env._sql.end().catch(() => {});

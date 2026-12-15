@@ -1,7 +1,4 @@
-// Nội dung marketing tĩnh cho trang chủ — ngữ cảnh gạo Việt Cam.
-//
-// TODO(xac-nhan): hình ảnh là ảnh minh hoạ (stock) chọn theo chủ đề gạo/vùng trồng,
-// không phải ảnh chụp sản phẩm thật của thương hiệu.
+// Nội dung dự phòng cho phần xem trước banner trong /admin/banner (khi chưa có banner nào).
 
 export interface HeroCta {
   label: string;
@@ -19,33 +16,13 @@ export interface HeroSlide {
 
 export const HERO_SLIDES: HeroSlide[] = [
   {
-    image: '/images/hero-1.jpg',
-    eyebrow: 'Gạo Việt cho bữa cơm Việt',
-    title: 'Gửi trọn an tâm trong từng túi gạo',
-    sub: 'Gạo ST25, gạo thơm, gạo lứt, gạo nếp chọn lọc từ vùng trồng Việt Nam. Đóng túi kín, ghi rõ quy cách, giao 1–3 ngày toàn quốc.',
+    image: '/images/nv/banner-nhung-nai.jpg',
+    eyebrow: 'Tam Nông – Thương hiệu Nhung Việt',
+    title: 'Nhung nai Mật ong Đông trùng hạ thảo',
+    sub: 'Giá trị nguyên liệu – Tâm huyết phát triển sản phẩm Việt. Nhung nai từ trang trại 200 ha tại cao nguyên Đắk Lắk.',
     cta: [
-      { label: 'Xem gạo đặc sản', href: '/danh-muc/gao-dac-san', cls: 'btn' },
-      { label: 'Chương trình quyền lợi', href: '/the-le-bao-hiem', cls: 'btn btn-ghost' },
-    ],
-  },
-  {
-    image: '/images/hero-2.jpg',
-    eyebrow: 'Từ vùng trồng đến bữa cơm',
-    title: 'Gạo mới theo lứa, quy cách rõ ràng',
-    sub: 'Túi 1kg, 2kg, 5kg, 10kg, 25kg — chọn đúng lượng dùng cho gia đình. Mỗi túi có mã lô để đối chiếu khi cần hỗ trợ.',
-    cta: [
-      { label: 'Gạo dùng hàng ngày', href: '/danh-muc/gao-hang-ngay', cls: 'btn' },
-      { label: 'Combo tiết kiệm', href: '/danh-muc/combo-tiet-kiem', cls: 'btn btn-ghost' },
-    ],
-  },
-  {
-    image: '/images/hero-3.jpg',
-    eyebrow: 'Mua gạo, thêm an tâm',
-    title: 'Mua túi gạo 2kg, 5kg — tặng bảo hiểm 1 tháng',
-    sub: 'Mỗi túi gạo Việt Cam 2kg hoặc 5kg được hưởng quyền lợi bảo hiểm 01 tháng: MIC 30 triệu và Bảo Minh 80 triệu đồng.',
-    cta: [
-      { label: 'Xem quyền lợi', href: '/bao-hiem', cls: 'btn' },
-      { label: 'Trở thành KOC', href: '/affiliate', cls: 'btn btn-ghost' },
+      { label: 'Xem sản phẩm', href: '/san-pham', cls: 'btn' },
+      { label: 'Yêu cầu báo giá', href: '/yeu-cau-bao-gia', cls: 'btn btn-ghost' },
     ],
   },
 ];

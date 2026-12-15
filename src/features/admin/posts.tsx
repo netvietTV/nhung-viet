@@ -154,7 +154,7 @@ export function PostsModule() {
 
   return (
     <>
-      <ModuleHead title="Bài viết" sub="Tin tức, kiến thức về gạo, mẹo bếp — viết chuẩn SEO để khách tìm thấy Việt Cam trên Google.">
+      <ModuleHead title="Bài viết" sub="Tin tức, kiến thức về nhung nai, mật ong — viết chuẩn SEO để khách tìm thấy Nhung Việt trên Google.">
         <SearchBox id="adm-post-search" value={input} onChange={setInput} onSubmit={() => setApplied(input.trim())} placeholder="Tiêu đề / đường dẫn" />
         <ExportBar
           filename="vietcam-bai-viet"
@@ -685,7 +685,7 @@ function PostEditor({
               className={'input input-title' + (errors.title ? ' input-error' : '')}
               value={draft.title}
               maxLength={200}
-              placeholder="VD: Cách nấu cơm gạo ST25 dẻo thơm như ngoài hàng"
+              placeholder="VD: Cách dùng nhung nai mật ong đúng liều"
               onChange={(event: any) => set({ title: event.target.value })}
             />
             {errors.title ? <span className="field-error">{errors.title}</span> : null}
@@ -807,7 +807,7 @@ function PostEditor({
               ))}
               <input
                 value={tagInput}
-                placeholder={draft.tags.length ? 'Thêm thẻ…' : 'Gõ thẻ rồi Enter, vd: gạo st25'}
+                placeholder={draft.tags.length ? 'Thêm thẻ…' : 'Gõ thẻ rồi Enter, vd: nhung nai'}
                 aria-label="Thêm thẻ"
                 onChange={(event: any) => {
                   const v = event.target.value;
@@ -832,7 +832,7 @@ function PostEditor({
             <ImageField label="" value={draft.cover} onChange={(url) => set({ cover: url })} hint="Tỉ lệ 16:9, tối thiểu 1200×675 px cho đẹp khi chia sẻ." />
             <div className="field">
               <label htmlFor="pe-alt">Mô tả ảnh (alt)</label>
-              <input id="pe-alt" className="input" value={draft.coverAlt} maxLength={200} placeholder="VD: Bát cơm gạo ST25 trắng dẻo" onChange={(event: any) => set({ coverAlt: event.target.value })} />
+              <input id="pe-alt" className="input" value={draft.coverAlt} maxLength={200} placeholder="VD: Lọ nhung nai mật ong pha cùng trà" onChange={(event: any) => set({ coverAlt: event.target.value })} />
             </div>
           </section>
 

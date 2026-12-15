@@ -29,27 +29,7 @@
       "destination": "/api"
     },
     {
-      "source": "/dai-ly",
-      "destination": "/api"
-    },
-    {
-      "source": "/dang-ky-dai-ly",
-      "destination": "/api"
-    },
-    {
-      "source": "/yeu-cau-bao-gia",
-      "destination": "/api"
-    },
-    {
-      "source": "/dang-ky-cong-no",
-      "destination": "/api"
-    },
-    {
-      "source": "/tin-tuc",
-      "destination": "/api"
-    },
-    {
-      "source": "/tin-tuc/:path*",
+      "source": "/san-pham",
       "destination": "/api"
     },
     {
@@ -61,7 +41,11 @@
       "destination": "/api"
     },
     {
-      "source": "/trang/:path*",
+      "source": "/tin-tuc",
+      "destination": "/api"
+    },
+    {
+      "source": "/tin-tuc/:path*",
       "destination": "/api"
     },
     {
@@ -69,35 +53,27 @@
       "destination": "/api"
     },
     {
-      "source": "/chung-nhan",
+      "source": "/quy-trinh-san-xuat",
       "destination": "/api"
     },
     {
-      "source": "/the-le-bao-hiem",
+      "source": "/ho-so-san-pham",
       "destination": "/api"
     },
     {
-      "source": "/tro-giup",
+      "source": "/hop-tac",
       "destination": "/api"
     },
     {
-      "source": "/chinh-sach-van-chuyen",
-      "destination": "/api"
-    },
-    {
-      "source": "/chinh-sach-doi-tra",
-      "destination": "/api"
-    },
-    {
-      "source": "/chinh-sach-bao-mat",
-      "destination": "/api"
-    },
-    {
-      "source": "/dieu-khoan-su-dung",
+      "source": "/yeu-cau-bao-gia",
       "destination": "/api"
     },
     {
       "source": "/lien-he",
+      "destination": "/api"
+    },
+    {
+      "source": "/chinh-sach-bao-mat",
       "destination": "/api"
     },
     {

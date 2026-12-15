@@ -99,7 +99,7 @@ export function interceptLinks(owns: (path: string) => boolean): () => void {
     if (url.pathname.startsWith('/api/') || !owns(url.pathname)) return;
 
     event.preventDefault();
-    navigate(url.pathname + url.search);
+    navigate(url.pathname + url.search + (legacyHash ? '' : url.hash));
   };
   document.addEventListener('click', onClick);
   return () => document.removeEventListener('click', onClick);

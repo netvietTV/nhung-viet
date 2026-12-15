@@ -1,22 +1,16 @@
 import { migrate } from './server/lib/db.js';
 import { handle as authRoutes } from './server/routes/auth.js';
 import { handle as catalogRoutes } from './server/routes/catalog.js';
-import { handle as orderRoutes } from './server/routes/orders.js';
-import { handle as affiliateRoutes } from './server/routes/affiliate.js';
 import { handle as adminRoutes } from './server/routes/admin.js';
-import { handle as insuranceRoutes } from './server/routes/insurance.js';
 import { handle as mediaRoutes } from './server/routes/media.js';
 import { handle as postRoutes } from './server/routes/posts.js';
-import { handle as dealerRoutes } from './server/routes/dealers.js';
-import { handle as accountRoutes } from './server/routes/account.js';
-import { handle as partnerRoutes } from './server/routes/partners.js';
-import { handle as pricingRoutes } from './server/routes/pricing.js';
-import { handle as quotationRoutes } from './server/routes/quotations.js';
-import { handle as creditRoutes } from './server/routes/credit.js';
-import { handle as webhookRoutes } from './server/routes/webhooks.js';
+import { handle as leadRoutes } from './server/routes/leads.js';
+import { handle as shopRoutes } from './server/routes/shop.js';
 import { handleSeo, isSeoPath } from './server/seo.js';
 
-const ROUTES = [webhookRoutes, authRoutes, accountRoutes, partnerRoutes, pricingRoutes, quotationRoutes, creditRoutes, catalogRoutes, postRoutes, dealerRoutes, orderRoutes, affiliateRoutes, insuranceRoutes, mediaRoutes, adminRoutes];
+// Site Nhung Việt: giới thiệu + danh mục sản phẩm, khách gửi yêu cầu (báo giá / đại lý / liên hệ) qua /api/leads.
+// Không có giỏ hàng, đơn hàng, tài khoản khách. /api/auth chỉ phục vụ đăng nhập khu quản trị.
+const ROUTES = [authRoutes, catalogRoutes, postRoutes, leadRoutes, shopRoutes, mediaRoutes, adminRoutes];
 
 function notFound() {
   return new Response(JSON.stringify({ error: 'Không tìm thấy API' }), {
@@ -52,8 +46,7 @@ export async function handle(request, env) {
     throw error;
   }
 
-  // Platform scheduler gọi route này ~mỗi phút. Hiện chưa có việc định kỳ nào: Giai đoạn 3
-  // (Promotion Engine) sẽ giải phóng hạn mức giữ chỗ hết TTL tại đây.
+  // Platform scheduler gọi route này ~mỗi phút. Hiện chưa có việc định kỳ nào.
   if (url.pathname === '/api/__cron') return Response.json({ notify: [], email: [] });
 
   if (!url.pathname.startsWith('/api/') && url.pathname !== '/api') return notFound();

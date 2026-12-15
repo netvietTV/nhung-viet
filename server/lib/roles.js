@@ -9,33 +9,26 @@
 // Server là nơi quyết định (routes/admin.js); UI chỉ dùng bảng quyền để ẩn menu — không bao giờ tin UI.
 
 /** Vai trò nhân viên (vào được /admin). super_admin: toàn quyền, kể cả quản lý vai trò quản trị. */
-export const STAFF_ROLES = ['super_admin', 'admin', 'manager', 'sales', 'warehouse', 'accountant', 'insurance', 'marketing'];
-/** Cấp tài khoản phía khách (không vào /admin). Khách sỉ / đại lý / NPP chỉ có khi được duyệt. */
-export const CUSTOMER_ROLES = ['customer', 'wholesale', 'agent', 'distributor'];
+export const STAFF_ROLES = ['super_admin', 'admin', 'manager', 'sales', 'marketing'];
+/** Site Nhung Việt không có tài khoản khách; 'customer' giữ lại vì mọi tài khoản đều mang vai trò nền này. */
+export const CUSTOMER_ROLES = ['customer'];
 export const ALL_ROLES = [...CUSTOMER_ROLES, ...STAFF_ROLES];
 /** Vai trò hệ thống: không xoá được; super_admin & admin không sửa được bộ quyền (tránh tự khoá). */
 export const SYSTEM_ROLES = ALL_ROLES;
 export const LOCKED_PERMISSION_ROLES = ['super_admin', 'admin'];
 
 export const ROLE_LABELS = {
-  customer: 'Khách hàng',
-  wholesale: 'Khách mua sỉ',
-  agent: 'Đại lý',
-  distributor: 'Nhà phân phối',
+  customer: 'Tài khoản',
   super_admin: 'Quản trị cấp cao',
   admin: 'Quản trị hệ thống',
   manager: 'Ban quản lý',
-  sales: 'Bán hàng',
-  warehouse: 'Kho vận',
-  accountant: 'Kế toán',
-  insurance: 'Bảo hiểm',
+  sales: 'Kinh doanh',
   marketing: 'Marketing',
 };
 
 /** Danh sách phân hệ — key trùng với đường dẫn /admin/<key>. */
 export const MODULE_KEYS = [
-  'dashboard', 'san-pham', 'ton-kho', 'don-hang', 'thanh-toan', 'khach-hang', 'van-chuyen',
-  'marketing', 'flash-sale', 'banner', 'noi-dung', 'bai-viet', 'tao-qr', 'dai-ly', 'doi-tac', 'bang-gia', 'bao-gia', 'cong-no', 'chuong-trinh', 'qr', 'phi-bao-hiem', 'doi-soat', 'bao-cao',
+  'dashboard', 'don-hang', 'yeu-cau', 'san-pham', 'banner', 'bai-viet',
   'nhan-vien', 'phan-quyen', 'nhat-ky', 'sao-luu',
 ];
 
@@ -45,27 +38,12 @@ export const ROLE_PERMISSIONS = {
   super_admin: ALL_WRITE,
   // Toàn quyền, kể cả tạo tài khoản nhân viên, xem nhật ký, sao lưu dữ liệu.
   admin: ALL_WRITE,
-  // Điều hành mọi nghiệp vụ; xem (không sửa) danh sách nhân viên & vai trò; xem nhật ký; không tải bản sao lưu.
+  // Điều hành mọi nghiệp vụ; xem (không sửa) nhân viên & vai trò; xem nhật ký; không tải bản sao lưu.
   manager: { ...ALL_WRITE, 'nhan-vien': 'r', 'phan-quyen': 'r', 'nhat-ky': 'r', 'sao-luu': undefined },
-  sales: {
-    dashboard: 'r', 'san-pham': 'r', 'ton-kho': 'r', 'don-hang': 'w', 'khach-hang': 'r',
-    'van-chuyen': 'w', marketing: 'r', 'flash-sale': 'r', 'tao-qr': 'w', 'doi-tac': 'r', 'bang-gia': 'r', 'bao-gia': 'w', 'cong-no': 'r',
-  },
-  warehouse: {
-    dashboard: 'r', 'san-pham': 'r', 'ton-kho': 'w', 'don-hang': 'r', 'van-chuyen': 'w',
-  },
-  accountant: {
-    dashboard: 'r', 'don-hang': 'r', 'thanh-toan': 'w', 'khach-hang': 'r', 'ton-kho': 'r',
-    'phi-bao-hiem': 'w', 'doi-soat': 'w', 'bao-cao': 'r', 'dai-ly': 'r', 'bang-gia': 'r', 'bao-gia': 'r', 'cong-no': 'w',
-  },
-  insurance: {
-    dashboard: 'r', 'don-hang': 'r', 'chuong-trinh': 'w', qr: 'w', 'tao-qr': 'w', 'phi-bao-hiem': 'r',
-    'dai-ly': 'r', 'bao-cao': 'r',
-  },
-  marketing: {
-    dashboard: 'r', 'san-pham': 'r', marketing: 'w', 'flash-sale': 'w', banner: 'w', 'noi-dung': 'w', 'bai-viet': 'w', 'tao-qr': 'w',
-    'dai-ly': 'w', 'khach-hang': 'r',
-  },
+  // Kinh doanh: xử lý yêu cầu báo giá / đại lý / quà tặng; xem sản phẩm.
+  sales: { dashboard: 'r', 'don-hang': 'w', 'yeu-cau': 'w', 'san-pham': 'r' },
+  // Marketing: sản phẩm, banner, bài viết; xem yêu cầu khách gửi.
+  marketing: { dashboard: 'r', 'don-hang': 'r', 'yeu-cau': 'r', 'san-pham': 'w', banner: 'w', 'bai-viet': 'w' },
 };
 
 export function isStaffRole(role) {
@@ -95,52 +73,19 @@ export function can(permissions, moduleKey, level) {
  */
 export function modulesForEndpoint(rest, method) {
   const head = rest[0];
-  const read = method === 'GET';
   switch (head) {
     case 'overview': return ['dashboard'];
-    case 'reports': return ['bao-cao'];
-    case 'reconciliations': return ['doi-soat'];
-    case 'products': return ['san-pham'];
-    case 'upload': return ['san-pham', 'noi-dung', 'banner', 'bai-viet', 'dai-ly'];
+    case 'leads': return ['yeu-cau'];
+    case 'orders': return ['don-hang'];
+    case 'products':
+    case 'categories': return ['san-pham'];
+    case 'upload': return ['san-pham', 'banner', 'bai-viet'];
     case 'banners': return ['banner'];
-    case 'inventory': return ['ton-kho'];
-    case 'orders':
-      if (rest[2] === 'payment') return ['thanh-toan'];
-      return ['don-hang'];
-    case 'customers': return ['khach-hang'];
-    case 'shipments': return ['van-chuyen'];
-    case 'campaigns':
-    case 'vouchers': return ['marketing'];
-    // Danh sách sản phẩm (để chọn) dùng chung /products → màn Flash Sale cần đọc được sản phẩm.
-    case 'flash-sales': return ['flash-sale'];
-    case 'content': return ['noi-dung'];
     case 'posts':
     case 'post-categories': return ['bai-viet'];
-    // Tổng quan hiển thị tiến độ chương trình bảo hiểm → ai xem được tổng quan thì đọc được chương trình.
-    case 'programs': return read ? ['chuong-trinh', 'dashboard'] : ['chuong-trinh'];
-    case 'policies': return ['qr'];
-    case 'premiums': return ['phi-bao-hiem'];
-    case 'agents': return ['dai-ly'];
-    // Duyệt hồ sơ đăng ký khách sỉ / đại lý / NPP: cấp quyền thương mại → quyền riêng.
-    case 'partner-applications': return ['doi-tac'];
-    case 'price-lists':
-    case 'customer-prices': return ['bang-gia'];
-    // Yêu cầu báo giá (RFQ) của khách sỉ: nhân viên kinh doanh lập báo giá.
-    case 'quotations': return ['bao-gia'];
-    // Hồ sơ đăng ký mua hàng công nợ + chính sách công nợ đã duyệt (GĐ5).
-    case 'credit-applications':
-    case 'credit-profiles':
-    // Công nợ phải thu (GĐ6): sổ công nợ, ghi nhận khoản thu, đối chiếu.
-    case 'credit-accounts':
-    case 'receivables': return ['cong-no'];
-    // Cài đặt → Thanh toán: tài khoản ngân hàng nhận tiền + giao dịch SePay (đổi tài khoản: thêm kiểm tra vai trò trong route).
-    case 'bank-accounts':
-    case 'bank-transactions': return ['thanh-toan'];
     case 'export': return ['sao-luu'];
     case 'staff': return ['nhan-vien'];
     case 'roles': return ['phan-quyen'];
-    // Thu hồi phiên đăng nhập của khách: thuộc quản lý khách hàng.
-    case 'users': return ['khach-hang'];
     case 'audit': return ['nhat-ky'];
     default: return [];
   }
