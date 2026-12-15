@@ -20,6 +20,7 @@ import HomePage from './pages/home.tsx';
 import CatalogPage from './pages/catalog.tsx';
 import ProductPage from './pages/product.tsx';
 import { AboutPage, DocsPage, PrivacyPage, ProcessPage } from './pages/info.tsx';
+import { AccountPage, LoginPage, SignupPage } from './pages/auth.tsx';
 import { ContactPage, KocPage, QuotePage } from './pages/forms.tsx';
 import { BlogListPage, BlogPostPage } from './pages/blog.tsx';
 import { CartPage, CheckoutPage, OrderLookupPage, OrderPage } from './pages/shop.tsx';
@@ -46,6 +47,9 @@ const ROUTES: RouteDef[] = [
   { pattern: /^\/yeu-cau-bao-gia\/?$/, page: QuotePage },
   { pattern: /^\/(koc|cong-tac-vien|hop-tac|dai-ly|dang-ky-dai-ly)\/?$/, page: KocPage },
   { pattern: /^\/lien-he\/?$/, page: ContactPage },
+  { pattern: /^\/dang-nhap\/?$/, page: LoginPage },
+  { pattern: /^\/dang-ky\/?$/, page: SignupPage },
+  { pattern: /^\/tai-khoan\/?$/, page: AccountPage },
   { pattern: /^\/gio-hang\/?$/, page: CartPage },
   { pattern: /^\/thanh-toan\/?$/, page: CheckoutPage },
   { pattern: /^\/tra-cuu-don-hang\/?$/, page: OrderLookupPage },

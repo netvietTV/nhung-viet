@@ -1,6 +1,7 @@
 // Mua hàng không cần tài khoản: /gio-hang, /thanh-toan, /don-hang/:code?sdt=, /tra-cuu-don-hang.
 // Giỏ hàng: src/site/cart.ts (localStorage). Đơn hàng: server/routes/shop.js.
 
+import { getSession, subscribeSession } from '../../features/auth/store.ts';
 import { Icon } from '../../components/icon.tsx';
 import { useLoad } from '../../hooks/use-load.ts';
 import { useStore } from '../../hooks/use-store.ts';
@@ -152,7 +153,14 @@ export function CheckoutPage() {
   const [form, setForm] = React.useState(EMPTY_FORM);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
+  const session = useStore(subscribeSession, getSession);
   React.useEffect(() => setSeo({ title: 'Thanh toán | Nhung Việt', noindex: true }), []);
+  // Đã đăng nhập: điền sẵn họ tên / SĐT / email (không ghi đè chữ khách đã gõ).
+  React.useEffect(() => {
+    const u = session.user;
+    if (!u) return;
+    setForm((f) => ({ ...f, name: f.name || u.name || '', phone: f.phone || u.phone || '', email: f.email || u.email || '' }));
+  }, [session.user && session.user.id]);
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
   const set = (key: keyof typeof EMPTY_FORM) => (e: any) => setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -193,7 +201,13 @@ export function CheckoutPage() {
         <div className="grid gap-6">
           <section className="rounded-3xl border border-line bg-white p-6 shadow-card sm:p-8">
             <h1 className="font-display text-2xl font-bold text-brand-800">Thông tin giao hàng</h1>
-            <p className="mt-1 text-sm text-stone-500">Không cần tài khoản. Nhung Việt gọi xác nhận đơn trước khi giao.</p>
+            {session.user ? (
+              <p className="mt-1 text-sm text-stone-500">Đơn sẽ được lưu vào <a href="/tai-khoan" className="font-semibold text-brand-800 underline">tài khoản của anh/chị</a>. Nhung Việt gọi xác nhận đơn trước khi giao.</p>
+            ) : (
+              <p className="mt-1 text-sm text-stone-500">
+                Không cần tài khoản. <a href="/dang-nhap?next=%2Fthanh-toan" className="font-semibold text-brand-800 underline">Đăng nhập</a> để lưu đơn và tự điền thông tin lần sau.
+              </p>
+            )}
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <label className="grid gap-1.5"><span className="field-label">Họ tên người nhận *</span><input className="field-input" autoComplete="name" value={form.name} onChange={set('name')} placeholder="Nguyễn Văn A" /></label>
               <label className="grid gap-1.5"><span className="field-label">Số điện thoại *</span><input className="field-input" autoComplete="tel" inputMode="tel" value={form.phone} onChange={set('phone')} placeholder="0938 133 830" /></label>

@@ -180,7 +180,7 @@ function organizationLd(origin) {
 // ------------------------------------------------------------------ robots & sitemap
 function robots(origin) {
   return new Response(
-    ['User-agent: *', 'Allow: /', 'Allow: /api/media/', 'Disallow: /api/', 'Disallow: /admin', 'Disallow: /tim-kiem', 'Disallow: /gio-hang', 'Disallow: /thanh-toan', 'Disallow: /don-hang', 'Disallow: /tra-cuu-don-hang', '', 'Sitemap: ' + origin + '/sitemap.xml', ''].join('\n'),
+    ['User-agent: *', 'Allow: /', 'Allow: /api/media/', 'Disallow: /api/', 'Disallow: /admin', 'Disallow: /tim-kiem', 'Disallow: /gio-hang', 'Disallow: /thanh-toan', 'Disallow: /don-hang', 'Disallow: /tra-cuu-don-hang', 'Disallow: /dang-nhap', 'Disallow: /dang-ky', 'Disallow: /tai-khoan', '', 'Sitemap: ' + origin + '/sitemap.xml', ''].join('\n'),
     { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } },
   );
 }

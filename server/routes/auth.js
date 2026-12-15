@@ -1,4 +1,4 @@
-// /api/auth/* — đăng ký, đăng nhập, làm mới token, đăng xuất, quản lý phiên đăng nhập.
+// /api/auth/* — đăng ký (khách), đăng nhập, làm mới token, đăng xuất, quản lý phiên đăng nhập.
 // Cơ chế token: xem server/lib/auth.js.
 
 import { json, bad, cleanText, checkRateLimit, clientIp, isOwner } from '../lib/http.js';
@@ -76,6 +76,47 @@ function describeAgent(ua) {
 }
 
 // ---------------------------------------------------------------- đăng ký
+// ---------------------------------------------------------------- đăng ký (khách hàng)
+
+async function signup(request, env) {
+  const ip = clientIp(request);
+  if (!(await checkRateLimit(request, 'signup:' + ip, 8, 300))) {
+    return bad('Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút', 429);
+  }
+  const body = await readJson(request);
+  if (!body) return bad('Dữ liệu không hợp lệ');
+
+  const email = cleanText(body.email, 160).toLowerCase();
+  const password = String(body.password || '');
+  const name = cleanText(body.name, 60);
+  const phone = cleanText(body.phone, 20).replace(/[\s.()-]/g, '');
+  if (!name) return bad('Vui lòng nhập họ tên');
+  if (!EMAIL_RE.test(email)) return bad('Email không hợp lệ');
+  if (phone && !/^(\+?84|0)\d{8,10}$/.test(phone)) return bad('Số điện thoại chưa đúng (VD: 0938 133 830)');
+  const problem = passwordProblem(password);
+  if (problem) return bad(problem);
+
+  const existing = await env.DB.prepare('SELECT id FROM app_users WHERE email = ?').bind(email).first();
+  if (existing) return bad('Email này đã được đăng ký. Vui lòng đăng nhập.', 409);
+
+  const { hash, salt } = await hashPassword(password);
+  const id = crypto.randomUUID();
+  const now = nowSec();
+  await env.DB.prepare(
+    `INSERT INTO app_users (id, email, password_hash, salt, name, phone, role, ref_code, is_affiliate, tier, commission_rate, social, created_at, last_login_at)
+     VALUES (?,?,?,?,?,?,'customer',NULL,0,'ctv',0,NULL,?,?)`,
+  ).bind(id, email, hash, salt, name, phone || null, now, now).run();
+  // Đăng ký luôn là khách hàng; quyền nhân viên chỉ cấp trong /admin/nhan-vien.
+  await setUserRoles(env, id, ['customer'], null);
+
+  const user = await env.DB.prepare('SELECT * FROM app_users WHERE id = ?').bind(id).first();
+  const access = await loadAccess(env, id);
+  const session = await createSession(env, request, id, 'shop');
+  return tokenResponse(request, 'shop', session, { user: publicUser(user, access) }, 201);
+}
+
+// ---------------------------------------------------------------- đăng nhập
+
 async function login(request, env) {
   const body = await readJson(request);
   if (!body) return bad('Dữ liệu không hợp lệ');
@@ -233,8 +274,7 @@ export async function handle(request, env, segments) {
   const action = segments[1];
   const method = request.method;
 
-  // Site Nhung Việt không có tài khoản khách: không mở đăng ký. Tài khoản nhân viên tạo ở /admin/nhan-vien
-  // (hoặc tài khoản đầu tiên bằng `npm run admin -- <email>`).
+  if (action === 'signup' && method === 'POST') return signup(request, env);
   if (action === 'login' && method === 'POST') return login(request, env);
   if (action === 'refresh' && method === 'POST') return refresh(request, env);
   if (action === 'logout' && method === 'POST') return logout(request, env);

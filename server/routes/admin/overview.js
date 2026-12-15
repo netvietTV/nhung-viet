@@ -19,7 +19,7 @@ async function overview(env) {
     env.DB.prepare(`SELECT COUNT(*) FILTER (WHERE status = 'pending') AS pending,
         COUNT(*) FILTER (WHERE created_at >= ?) AS week,
         COALESCE(SUM(total) FILTER (WHERE created_at >= ? AND status <> 'cancelled'), 0) AS revenue
-      FROM orders WHERE user_id = 'guest'`).bind(weekAgo, weekAgo).first(),
+      FROM orders`).bind(weekAgo, weekAgo).first(),
   ]);
   const toMap = (res, key) => Object.fromEntries((res.results || []).map((r) => [r[key], Number(r.n) || 0]));
   return json({

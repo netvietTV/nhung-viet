@@ -4,10 +4,11 @@
 //   GET  /api/orders/:code?phone=         xem đơn (phải khớp số điện thoại đặt hàng)
 //
 // Giá LUÔN lấy lại từ database (không tin giá trình duyệt gửi). Sản phẩm giá 0 ("Liên hệ báo giá") không đặt được.
-// Dùng lại bảng orders / order_items có sẵn; user_id = 'guest'.
+// Dùng lại bảng orders / order_items có sẵn; user_id = id khách nếu đang đăng nhập, ngược lại 'guest'.
 
 import { json, bad, cleanText, clampInt, checkRateLimit, clientIp } from '../lib/http.js';
 import { notify } from '../lib/notify.js';
+import { currentUser } from '../lib/auth.js';
 
 export const SHIPPING_FEE = 30000;
 export const FREE_SHIP_FROM = 1000000;
@@ -109,11 +110,13 @@ async function create(request, env) {
   const now = Math.floor(Date.now() / 1000);
   let code = orderCode();
 
+  // Khách đã đăng nhập (token cửa hàng): đơn hiện trong "Tài khoản → Đơn hàng của tôi".
+  const member = await currentUser(request, env, ['shop']);
   const statements = [
     env.DB.prepare(
       `INSERT INTO orders (id, code, user_id, name, phone, email, address, note, subtotal, shipping_fee, discount, total, payment_method, status, order_type, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,'pending','retail',?)`,
-    ).bind(orderId, code, 'guest', name, phone, email || null, address, note || null, subtotal, shippingFee, total, payment, now),
+    ).bind(orderId, code, member ? member.id : 'guest', name, phone, email || null, address, note || null, subtotal, shippingFee, total, payment, now),
     ...lines.map((l) => env.DB.prepare('INSERT INTO order_items (id, order_id, product_id, name, thumb, price, qty) VALUES (?,?,?,?,?,?,?)')
       .bind(crypto.randomUUID(), orderId, l.id, l.name, l.thumb || null, l.price, l.qty)),
     // Trừ tồn có điều kiện: hai khách mua cùng lúc không làm tồn âm (lô bị huỷ nếu không đủ).
@@ -138,7 +141,7 @@ async function create(request, env) {
 async function show(env, code, url) {
   const phone = normPhone(url.searchParams.get('phone'));
   if (!phone) return bad('Vui lòng nhập số điện thoại đặt hàng', 400);
-  const row = await env.DB.prepare("SELECT * FROM orders WHERE code = ? AND user_id = 'guest'").bind(cleanText(code, 30).toUpperCase()).first();
+  const row = await env.DB.prepare('SELECT * FROM orders WHERE code = ?').bind(cleanText(code, 30).toUpperCase()).first();
   // Cùng một thông báo cho "không có mã" và "sai số điện thoại" — không để lộ mã nào tồn tại.
   if (!row || row.phone !== phone) return bad('Không tìm thấy đơn hàng với mã và số điện thoại này', 404);
   const { results } = await env.DB.prepare('SELECT * FROM order_items WHERE order_id = ?').bind(row.id).all();

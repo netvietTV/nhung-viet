@@ -69,7 +69,13 @@ function serveStatic(req, res, url) {
     'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',
     'Cache-Control': 'no-cache',
   });
-  fs.createReadStream(file).pipe(res);
+  // File có thể vừa bị xoá khi `npm run build` đang dựng lại dist/ — trả lỗi thay vì làm sập server.
+  fs.createReadStream(file)
+    .on('error', () => {
+      if (!res.headersSent) res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Đang build lại, tải lại trang sau vài giây.');
+    })
+    .pipe(res);
 }
 
 const server = http

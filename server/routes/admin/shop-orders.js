@@ -14,7 +14,7 @@ async function list(env, url) {
   const { page, pageSize, offset } = paging(url, 20);
   const status = cleanText(url.searchParams.get('status'), 20);
   const q = searchTerm(url);
-  const where = ["user_id = 'guest'"];
+  const where = ['1 = 1'];
   const binds = [];
   if (status && ORDER_STATUSES[status]) { where.push('status = ?'); binds.push(status); }
   if (q) {
@@ -25,7 +25,7 @@ async function list(env, url) {
   const [rows, total, counts] = await Promise.all([
     env.DB.prepare(`SELECT * FROM orders ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`).bind(...binds, pageSize, offset).all(),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM orders ${whereSql}`).bind(...binds).first(),
-    env.DB.prepare("SELECT status, COUNT(*) AS n FROM orders WHERE user_id = 'guest' GROUP BY status").all(),
+    env.DB.prepare("SELECT status, COUNT(*) AS n FROM orders GROUP BY status").all(),
   ]);
   const orderRows = rows.results || [];
   const items = orderRows.length
@@ -47,7 +47,7 @@ async function list(env, url) {
 }
 
 async function detail(env, id) {
-  const row = await env.DB.prepare("SELECT * FROM orders WHERE id = ? AND user_id = 'guest'").bind(id).first();
+  const row = await env.DB.prepare("SELECT * FROM orders WHERE id = ?").bind(id).first();
   if (!row) return bad('Không tìm thấy đơn hàng', 404);
   const { results } = await env.DB.prepare('SELECT * FROM order_items WHERE order_id = ?').bind(id).all();
   return json({ order: mapOrder(row, results) });
@@ -56,7 +56,7 @@ async function detail(env, id) {
 async function update(request, env, id) {
   let body;
   try { body = await request.json(); } catch (_) { return bad('Dữ liệu không hợp lệ'); }
-  const row = await env.DB.prepare("SELECT * FROM orders WHERE id = ? AND user_id = 'guest'").bind(id).first();
+  const row = await env.DB.prepare("SELECT * FROM orders WHERE id = ?").bind(id).first();
   if (!row) return bad('Không tìm thấy đơn hàng', 404);
 
   const status = body.status !== undefined ? cleanText(body.status, 20) : row.status;

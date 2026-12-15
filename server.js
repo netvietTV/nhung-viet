@@ -6,11 +6,12 @@ import { handle as mediaRoutes } from './server/routes/media.js';
 import { handle as postRoutes } from './server/routes/posts.js';
 import { handle as leadRoutes } from './server/routes/leads.js';
 import { handle as shopRoutes } from './server/routes/shop.js';
+import { handle as accountRoutes } from './server/routes/account.js';
 import { handleSeo, isSeoPath } from './server/seo.js';
 
 // Site Nhung Việt: giới thiệu + danh mục sản phẩm, khách gửi yêu cầu (báo giá / đại lý / liên hệ) qua /api/leads.
 // Không có giỏ hàng, đơn hàng, tài khoản khách. /api/auth chỉ phục vụ đăng nhập khu quản trị.
-const ROUTES = [authRoutes, catalogRoutes, postRoutes, leadRoutes, shopRoutes, mediaRoutes, adminRoutes];
+const ROUTES = [authRoutes, accountRoutes, catalogRoutes, postRoutes, leadRoutes, shopRoutes, mediaRoutes, adminRoutes];
 
 function notFound() {
   return new Response(JSON.stringify({ error: 'Không tìm thấy API' }), {

@@ -1,6 +1,7 @@
 // Khung trang: header, nội dung theo route, footer, nút liên hệ nổi, thông báo nhanh.
 
 import { useRoute } from '../lib/router.ts';
+import { refreshSession } from '../features/auth/store.ts';
 import { RouteView } from './routes.tsx';
 import { Header } from './components/header.tsx';
 import { Footer } from './components/footer.tsx';
@@ -31,6 +32,8 @@ class PageBoundary extends React.Component<{ children?: any }, { error: any }> {
 
 export function SiteLayout() {
   const route = useRoute();
+  // Khôi phục phiên đăng nhập của khách (refresh cookie → access token mới) một lần khi mở site.
+  React.useEffect(() => { void refreshSession(); }, []);
 
   React.useEffect(() => {
     if (!location.hash) { window.scrollTo(0, 0); return; }

@@ -7,6 +7,7 @@ import { navigate } from '../../lib/router.ts';
 import { useLoad } from '../../hooks/use-load.ts';
 import { useStore } from '../../hooks/use-store.ts';
 import { cartCount, subscribeCart } from '../cart.ts';
+import { getSession, subscribeSession } from '../../features/auth/store.ts';
 import { fetchCategories, fetchProducts } from '../api.ts';
 import type { Category, Product } from '../api.ts';
 import { BrandLockup, Container, cx } from './ui.tsx';
@@ -240,6 +241,29 @@ function MobileMenu({ nav, path, onClose }: { nav: NavItem[]; path: string; onCl
   );
 }
 
+function AccountButton() {
+  const session = useStore(subscribeSession, getSession);
+  const user = session.user;
+  const first = user ? (user.name || user.email).trim().split(/\s+/).pop() : '';
+  return (
+    <a
+      href={user ? '/tai-khoan' : '/dang-nhap'}
+      aria-label={user ? 'Tài khoản của ' + (user.name || user.email) : 'Đăng nhập'}
+      className="inline-flex h-10 items-center gap-2 rounded-xl px-2.5 text-white transition hover:bg-white/10"
+    >
+      {user ? (
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-gold-400 text-sm font-bold text-brand-950">{(first || '?')[0].toUpperCase()}</span>
+      ) : (
+        <Icon name="user-round" size={20} className="text-gold-300" />
+      )}
+      <span className="hidden max-w-[110px] truncate text-left text-[13px] leading-tight lg:grid">
+        <small className="text-[11.5px] text-white/65">{user ? 'Xin chào' : 'Tài khoản'}</small>
+        <b className="truncate">{user ? first : 'Đăng nhập'}</b>
+      </span>
+    </a>
+  );
+}
+
 function CartButton() {
   const count = useStore(subscribeCart, cartCount);
   return (
@@ -309,9 +333,7 @@ export function Header({ path }: { path: string }) {
                 <b className="text-[15px]">{BRAND.hotline}</b>
               </span>
             </a>
-            <a href={HOTLINE_HREF} aria-label={'Gọi ' + BRAND.hotline} className="grid h-10 w-10 place-items-center rounded-lg text-gold-300 hover:bg-white/10 sm:hidden">
-              <Icon name="phone-call" size={20} />
-            </a>
+            <AccountButton />
             <CartButton />
           </div>
         </Container>
