@@ -33,6 +33,7 @@ function buildNav(categories: Category[]): NavItem[] {
     },
     { href: '/gioi-thieu', label: 'Giới thiệu', match: (p) => p === '/gioi-thieu' },
     { href: '/quy-trinh-san-xuat', label: 'Quy trình sản xuất', match: (p) => p === '/quy-trinh-san-xuat' },
+    { href: '/ho-so-san-pham', label: 'Hồ sơ sản phẩm', match: (p) => p === '/ho-so-san-pham' },
     { href: '/tin-tuc', label: 'Tin tức', match: (p) => p.startsWith('/tin-tuc') },
     { href: '/koc', label: 'KOC & CTV', match: (p) => /^\/(koc|cong-tac-vien|hop-tac|dai-ly)/.test(p) },
     { href: '/lien-he', label: 'Liên hệ', match: (p) => p === '/lien-he' },
@@ -283,6 +284,8 @@ export function Header({ path }: { path: string }) {
   const nav = buildNav(categories || []);
   const [menuOpen, setMenuOpen] = React.useState(false);
   React.useEffect(() => setMenuOpen(false), [path]);
+  // Trang tài khoản / đăng nhập / đăng ký là khu vực riêng của khách: không hiện menu danh mục của website.
+  const accountArea = /^\/(tai-khoan|dang-nhap|dang-ky)(\/|$)/.test(path);
 
   return (
     <>
@@ -339,7 +342,7 @@ export function Header({ path }: { path: string }) {
         <div className="h-[3px] bg-gradient-to-r from-gold-500 via-gold-300 to-gold-500" />
       </header>
 
-      <nav aria-label="Menu chính" className="hidden border-b border-line bg-white lg:block">
+      {accountArea ? null : <nav aria-label="Menu chính" className="hidden border-b border-line bg-white lg:block">
         <Container className="flex items-center">
           {nav.map((item) =>
             item.children ? (
@@ -351,7 +354,7 @@ export function Header({ path }: { path: string }) {
             ),
           )}
         </Container>
-      </nav>
+      </nav>}
 
       {menuOpen ? <MobileMenu nav={nav} path={path} onClose={() => setMenuOpen(false)} /> : null}
     </>
