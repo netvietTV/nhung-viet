@@ -1138,6 +1138,15 @@ Sản xuất bởi: Công ty Cổ phần Tam Nông', 0, 1, 7, ${SEED_AT})
       UPDATE banners SET sub = 'Hộp quà 3, 6 và 10 lọ — báo giá theo số lượng', icon = 'gift'
       WHERE id = 'side-1' AND sub = 'Hộp quà 3, 6 và 10 lọ × 30 ml';`,
   },
+  {
+    // Gắn yêu cầu (đặc biệt đăng ký KOC) với tài khoản khách → khách xem trạng thái duyệt trong /tai-khoan.
+    // Yêu cầu cũ: ghép theo email trùng với tài khoản.
+    id: 104,
+    sql: `ALTER TABLE leads ADD COLUMN IF NOT EXISTS user_id TEXT;
+      CREATE INDEX IF NOT EXISTS idx_leads_user ON leads (user_id, type, created_at DESC);
+      UPDATE leads SET user_id = u.id FROM app_users u
+      WHERE leads.user_id IS NULL AND leads.email IS NOT NULL AND lower(leads.email) = lower(u.email);`,
+  },
 ];
 
 /** Nạp quyền mặc định của MỘT phân hệ mới cho các vai trò hệ thống đã có (không đụng vai trò tự tạo). */

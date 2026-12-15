@@ -211,6 +211,7 @@ interface ProfileStats { orders: number; spend: number; lastOrder: number | null
 
 const TABS = [
   { key: 'don-hang', label: 'Đơn hàng của tôi', icon: 'package' },
+  { key: 'koc', label: 'KOC & Cộng tác viên', icon: 'badge-percent' },
   { key: 'thong-tin', label: 'Thông tin cá nhân', icon: 'user-round' },
   { key: 'mat-khau', label: 'Đổi mật khẩu', icon: 'key-round' },
   { key: 'thiet-bi', label: 'Thiết bị đăng nhập', icon: 'monitor-smartphone' },
@@ -256,6 +257,7 @@ export function AccountPage({ query }: PageProps) {
             <p className="text-sm text-gold-200">Xin chào,</p>
             <h1 className="truncate font-display text-[26px] font-bold sm:text-3xl">{name}</h1>
             <p className="truncate text-sm text-white/70">{user.email}</p>
+            <KocBadge />
           </div>
           <dl className="flex gap-3">
             <div className="rounded-2xl bg-white/10 px-5 py-3 backdrop-blur">
@@ -293,12 +295,114 @@ export function AccountPage({ query }: PageProps) {
 
         <div className="min-w-0">
           {tab === 'don-hang' ? <OrdersTab /> : null}
+          {tab === 'koc' ? <KocTab /> : null}
           {tab === 'thong-tin' ? <ProfileTab profile={profile} onSaved={(p) => { setProfile(p); void refreshSession(true); }} /> : null}
           {tab === 'mat-khau' ? <PasswordTab /> : null}
           {tab === 'thiet-bi' ? <SessionsTab /> : null}
         </div>
       </Container>
     </>
+  );
+}
+
+// ------------------------------------------------------------------ KOC
+export interface KocInfo { status: string; statusLabel: string; channel: string; followers: string; createdAt: number; updatedAt: number }
+
+/** Trạng thái đăng ký KOC của khách đang đăng nhập (null = chưa đăng ký, undefined = đang tải). */
+export function useKocStatus(enabled = true) {
+  const [koc, setKoc] = React.useState<KocInfo | null | undefined>(undefined);
+  React.useEffect(() => {
+    if (!enabled) return;
+    get<{ koc: KocInfo | null }>('/account/koc').then((d) => setKoc(d.koc)).catch(() => setKoc(null));
+  }, [enabled]);
+  return koc;
+}
+
+const KOC_TONE: Record<string, { chip: string; icon: string; title: string; text: string }> = {
+  new: {
+    chip: 'bg-gold-100 text-gold-800 ring-gold-300', icon: 'hourglass', title: 'Đang chờ duyệt',
+    text: 'Tam Nông đã nhận đăng ký và sẽ liên hệ trong giờ làm việc để trao đổi chính sách hoa hồng.',
+  },
+  contacted: {
+    chip: 'bg-sky-100 text-sky-800 ring-sky-300', icon: 'search-check', title: 'Đang xem xét',
+    text: 'Đội ngũ Tam Nông đang xem kênh của anh/chị. Kết quả sẽ được thông báo qua điện thoại hoặc email.',
+  },
+  done: {
+    chip: 'bg-moss-100 text-moss-800 ring-moss-300', icon: 'badge-check', title: 'Đã duyệt — anh/chị là KOC Nhung Việt',
+    text: 'Tam Nông sẽ gửi mã giới thiệu và bộ tài liệu hình ảnh sản phẩm. Cần hỗ trợ, vui lòng gọi hotline.',
+  },
+  closed: {
+    chip: 'bg-stone-100 text-stone-600 ring-stone-300', icon: 'circle-x', title: 'Chưa được duyệt',
+    text: 'Đăng ký lần này chưa phù hợp. Anh/chị có thể liên hệ hotline để được tư vấn thêm.',
+  },
+};
+const kocTone = (status: string) => KOC_TONE[status === 'quoted' ? 'contacted' : status] || KOC_TONE.new;
+
+function KocBadge() {
+  const koc = useKocStatus();
+  if (!koc) return null;
+  const tone = kocTone(koc.status);
+  return (
+    <a href="/tai-khoan?tab=koc" className={cx('mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1', tone.chip)}>
+      <Icon name={tone.icon} size={13} /> KOC: {koc.statusLabel}
+    </a>
+  );
+}
+
+function KocTab() {
+  const koc = useKocStatus();
+  if (koc === undefined) return <Panel title="KOC & Cộng tác viên"><p className="text-sm text-stone-500">Đang tải…</p></Panel>;
+  if (!koc) {
+    return (
+      <Panel title="KOC & Cộng tác viên" sub="Chia sẻ sản phẩm Nhung Việt và nhận hoa hồng trên mỗi đơn hàng thành công.">
+        <div className="grid place-items-center rounded-2xl bg-moss-50 px-6 py-12 text-center">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-white text-moss-700 shadow-card"><Icon name="badge-percent" size={26} /></span>
+          <h3 className="mt-4 font-bold text-brand-800">Anh/chị chưa đăng ký KOC</h3>
+          <p className="mt-1 max-w-md text-sm text-stone-600">Đăng ký miễn phí, không cần vốn. Trạng thái duyệt sẽ hiện ngay tại đây.</p>
+          <a href="/koc#dang-ky" className="btn btn-primary mt-5">Đăng ký KOC</a>
+        </div>
+      </Panel>
+    );
+  }
+  const tone = kocTone(koc.status);
+  const stage = koc.status === 'new' ? 0 : koc.status === 'done' || koc.status === 'closed' ? 2 : 1;
+  const steps = ['Đã gửi đăng ký', 'Đang xem xét', koc.status === 'closed' ? 'Chưa được duyệt' : 'Đã duyệt'];
+  return (
+    <Panel title="KOC & Cộng tác viên" sub={'Đăng ký ngày ' + fmtDate(koc.createdAt) + (koc.updatedAt > koc.createdAt ? ' · cập nhật ' + fmtDate(koc.updatedAt, true) : '')}>
+      <div className={cx('flex flex-wrap items-start gap-4 rounded-2xl p-5 ring-1', tone.chip)}>
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/70"><Icon name={tone.icon} size={24} /></span>
+        <div className="min-w-0 flex-1">
+          <h3 className="font-display text-lg font-bold">{tone.title}</h3>
+          <p className="mt-1 text-sm opacity-90">{tone.text}</p>
+        </div>
+      </div>
+
+      <ol className="mt-8 grid grid-cols-3 gap-2">
+        {steps.map((label, i) => {
+          const reached = i <= stage;
+          const failed = i === 2 && koc.status === 'closed';
+          return (
+            <li key={label} className="relative text-center">
+              {i > 0 ? <span aria-hidden="true" className={cx('absolute top-4 right-1/2 h-0.5 w-full -translate-x-4', reached ? 'bg-moss-500' : 'bg-line')} /> : null}
+              <span className={cx('relative z-10 mx-auto grid h-8 w-8 place-items-center rounded-full text-sm font-bold', failed ? 'bg-stone-400 text-white' : reached ? 'bg-moss-600 text-white' : 'bg-white text-stone-400 ring-1 ring-line')}>
+                {failed ? <Icon name="x" size={15} /> : reached ? <Icon name="check" size={15} /> : i + 1}
+              </span>
+              <span className={cx('mt-2 block text-xs font-semibold sm:text-sm', reached ? 'text-ink' : 'text-stone-400')}>{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      {koc.channel || koc.followers ? (
+        <dl className="mt-8 grid gap-3 rounded-2xl border border-line p-5 text-sm sm:grid-cols-2">
+          {koc.channel ? <div><dt className="text-stone-500">Kênh đã đăng ký</dt><dd className="mt-0.5 font-semibold break-all text-ink">{koc.channel}</dd></div> : null}
+          {koc.followers ? <div><dt className="text-stone-500">Lượt theo dõi</dt><dd className="mt-0.5 font-semibold text-ink">{koc.followers}</dd></div> : null}
+        </dl>
+      ) : null}
+      <p className="mt-6 text-sm text-stone-500">
+        Cần hỗ trợ về chương trình KOC? Gọi <a href={HOTLINE_HREF} className="font-semibold text-brand-800">{BRAND.hotline}</a>.
+      </p>
+    </Panel>
   );
 }
 

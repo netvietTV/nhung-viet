@@ -5,6 +5,16 @@
 
 import { json, bad, cleanText, clampInt, checkRateLimit, clientIp } from '../lib/http.js';
 import { notify } from '../lib/notify.js';
+import { currentUser } from '../lib/auth.js';
+
+/** Nhãn trạng thái riêng cho đăng ký KOC (cùng mã trạng thái với các yêu cầu khác). */
+export const KOC_STATUSES = {
+  new: 'Chờ duyệt',
+  contacted: 'Đang xem xét',
+  quoted: 'Đang xem xét',
+  done: 'Đã duyệt',
+  closed: 'Từ chối',
+};
 
 export const LEAD_TYPES = {
   'bao-gia': 'Yêu cầu báo giá',
@@ -53,12 +63,14 @@ async function submit(request, env) {
 
   const id = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
+  // Khách đang đăng nhập: gắn yêu cầu vào tài khoản (xem trạng thái đăng ký KOC trong /tai-khoan).
+  const member = await currentUser(request, env, ['shop']);
   await env.DB.prepare(
-    `INSERT INTO leads (id, type, name, phone, email, company, area, product_id, product_name, quantity, message, status, source, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO leads (id, type, name, phone, email, company, area, product_id, product_name, quantity, message, status, source, user_id, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ).bind(
     id, type, name, phone, email || null, company || null, area || null, productName ? productId : null, productName || null,
-    quantity || null, message || null, 'new', cleanText(body.source, 200) || null, now, now,
+    quantity || null, message || null, 'new', cleanText(body.source, 200) || null, member ? member.id : null, now, now,
   ).run();
 
   await notify(env, {

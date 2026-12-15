@@ -5,7 +5,7 @@
 
 import { json, bad, cleanText } from '../../lib/http.js';
 import { nowSeconds, paging, searchTerm } from '../../lib/admin.js';
-import { LEAD_TYPES } from '../leads.js';
+import { LEAD_TYPES, KOC_STATUSES } from '../leads.js';
 
 export const LEAD_STATUSES = {
   new: 'Mới',
@@ -67,6 +67,7 @@ async function list(env, url) {
     pageSize,
     counts: byStatus,
     statuses: LEAD_STATUSES,
+    kocStatuses: { new: KOC_STATUSES.new, contacted: KOC_STATUSES.contacted, done: KOC_STATUSES.done, closed: KOC_STATUSES.closed },
     types: LEAD_TYPES,
   });
 }
@@ -82,6 +83,10 @@ async function update(request, env, id, guard) {
   const who = (guard && guard.user && (guard.user.name || guard.user.email)) || existing.handled_by || null;
   await env.DB.prepare('UPDATE leads SET status = ?, note = ?, handled_by = ?, updated_at = ? WHERE id = ?')
     .bind(status, note || null, who, nowSeconds(), id).run();
+  // Duyệt / huỷ duyệt KOC → đánh dấu tài khoản là cộng tác viên (nếu đăng ký gắn với tài khoản).
+  if (existing.type === 'koc' && existing.user_id && status !== existing.status) {
+    await env.DB.prepare('UPDATE app_users SET is_affiliate = ? WHERE id = ?').bind(status === 'done' ? 1 : 0, existing.user_id).run();
+  }
   const row = await env.DB.prepare('SELECT * FROM leads WHERE id = ?').bind(id).first();
   return json({ lead: mapLead(row) });
 }

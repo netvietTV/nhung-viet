@@ -3,10 +3,12 @@
 //   PUT  /api/account/profile    sửa họ tên, số điện thoại (email là định danh đăng nhập, không đổi ở đây)
 //   POST /api/account/password   đổi mật khẩu (giữ phiên hiện tại, đăng xuất mọi thiết bị khác)
 //   GET  /api/account/orders     đơn hàng đã đặt khi đăng nhập
+//   GET  /api/account/koc        trạng thái đăng ký KOC / cộng tác viên
 
 import { json, bad, cleanText, checkRateLimit } from '../lib/http.js';
 import { requireUser, hashPassword, verifyPassword, passwordProblem, revokeUserSessions } from '../lib/auth.js';
 import { mapOrder } from './shop.js';
+import { KOC_STATUSES } from './leads.js';
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 const PHONE_RE = /^(\+?84|0)\d{8,10}$/;
@@ -90,6 +92,26 @@ async function listOrders(env, user) {
   return json({ orders: rows.map((r) => mapOrder(r, byOrder[r.id] || [])) }, 200, NO_STORE);
 }
 
+/** Đăng ký KOC mới nhất của khách (theo tài khoản, hoặc email trùng nếu gửi lúc chưa đăng nhập). */
+async function kocStatus(env, user) {
+  const row = await env.DB.prepare(
+    `SELECT id, status, company, area, created_at, updated_at FROM leads
+     WHERE type = 'koc' AND (user_id = ? OR (user_id IS NULL AND lower(email) = lower(?)))
+     ORDER BY created_at DESC LIMIT 1`,
+  ).bind(user.id, user.email).first();
+  if (!row) return json({ koc: null }, 200, NO_STORE);
+  return json({
+    koc: {
+      status: row.status,
+      statusLabel: KOC_STATUSES[row.status] || row.status,
+      channel: row.company || '',
+      followers: row.area || '',
+      createdAt: Number(row.created_at) || 0,
+      updatedAt: Number(row.updated_at) || 0,
+    },
+  }, 200, NO_STORE);
+}
+
 export async function handle(request, env, segments) {
   if (segments[0] !== 'account') return null;
   const { user, response } = await requireUser(request, env);
@@ -101,5 +123,6 @@ export async function handle(request, env, segments) {
   if (section === 'profile' && method === 'PUT') return updateProfile(request, env, user);
   if (section === 'password' && method === 'POST') return changePassword(request, env, user);
   if (section === 'orders' && method === 'GET') return listOrders(env, user);
+  if (section === 'koc' && method === 'GET') return kocStatus(env, user);
   return null;
 }

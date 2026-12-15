@@ -33,7 +33,6 @@ function buildNav(categories: Category[]): NavItem[] {
     },
     { href: '/gioi-thieu', label: 'Giới thiệu', match: (p) => p === '/gioi-thieu' },
     { href: '/quy-trinh-san-xuat', label: 'Quy trình sản xuất', match: (p) => p === '/quy-trinh-san-xuat' },
-    { href: '/ho-so-san-pham', label: 'Hồ sơ sản phẩm', match: (p) => p === '/ho-so-san-pham' },
     { href: '/tin-tuc', label: 'Tin tức', match: (p) => p.startsWith('/tin-tuc') },
     { href: '/koc', label: 'KOC & CTV', match: (p) => /^\/(koc|cong-tac-vien|hop-tac|dai-ly)/.test(p) },
     { href: '/lien-he', label: 'Liên hệ', match: (p) => p === '/lien-he' },

@@ -39,6 +39,8 @@ interface LeadsResponse {
   hasMore: boolean;
   counts: Record<string, number>;
   statuses: Record<string, string>;
+  /** Nhãn trạng thái cho đăng ký KOC (Chờ duyệt / Đang xem xét / Đã duyệt / Từ chối). */
+  kocStatuses?: Record<string, string>;
   types: Record<string, string>;
 }
 
@@ -161,7 +163,7 @@ export function LeadsModule({ initialStatus = '', initialType = '' }: { initialS
                     {l.productName ? <div className="tiny muted">{l.productName}{l.quantity ? ' × ' + l.quantity : ''}</div> : l.quantity ? <div className="tiny muted">SL: {l.quantity}</div> : null}
                   </td>
                   <td className="tiny" style={{ maxWidth: 280 }}>{l.message ? l.message.slice(0, 120) + (l.message.length > 120 ? '…' : '') : <span className="muted">—</span>}</td>
-                  <td><Chip tone={LEAD_STATUS_TONE[l.status] || 'grey'}>{data.statuses[l.status] || l.status}</Chip></td>
+                  <td><Chip tone={LEAD_STATUS_TONE[l.status] || 'grey'}>{((l.type === 'koc' && data.kocStatuses) || data.statuses)[l.status] || l.status}</Chip></td>
                   <td><button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(l)}>Chi tiết</button></td>
                 </tr>
               ))}
@@ -175,7 +177,7 @@ export function LeadsModule({ initialStatus = '', initialType = '' }: { initialS
       {open ? (
         <LeadDetail
           lead={open}
-          statuses={data.statuses}
+          statuses={(open.type === 'koc' && data.kocStatuses) || data.statuses}
           writable={writable}
           onClose={() => setOpen(null)}
           onSaved={(lead) => {
@@ -256,7 +258,7 @@ function LeadDetail({ lead, statuses, writable, onClose, onSaved, onDeleted }: {
         </div>
       ) : null}
       <div style={{ display: 'grid', gap: 10 }}>
-        <label className="tiny bold" htmlFor="lead-status">Trạng thái xử lý</label>
+        <label className="tiny bold" htmlFor="lead-status">{lead.type === 'koc' ? 'Duyệt KOC (khách thấy trạng thái này trong tài khoản)' : 'Trạng thái xử lý'}</label>
         <select id="lead-status" className="select" value={status} disabled={!writable} onChange={(e: any) => setStatus(e.target.value)}>
           {Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>

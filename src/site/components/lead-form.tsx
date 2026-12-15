@@ -8,6 +8,8 @@ import { LEAD_TYPES } from '../../constants/nv-content.ts';
 import { fetchProducts, submitLead } from '../api.ts';
 import type { Product } from '../api.ts';
 import { cx } from './ui.tsx';
+import { useStore } from '../../hooks/use-store.ts';
+import { getSession, subscribeSession } from '../../features/auth/store.ts';
 
 interface LeadFormProps {
   /** Loại yêu cầu mặc định (bao-gia | qua-tang | koc | lien-he). */
@@ -34,6 +36,13 @@ export function LeadForm({ type = 'bao-gia', choosable = false, productId = '', 
   const [error, setError] = React.useState('');
   const [done, setDone] = React.useState(false);
 
+  const session = useStore(subscribeSession, getSession);
+  const user = session.user as { name?: string; phone?: string; email?: string } | null;
+  // Khách đã đăng nhập: điền sẵn họ tên / SĐT / email (không ghi đè chữ đã gõ).
+  React.useEffect(() => {
+    if (!user) return;
+    setForm((f) => ({ ...f, name: f.name || user.name || '', phone: f.phone || user.phone || '', email: f.email || user.email || '' }));
+  }, [user?.email]);
   React.useEffect(() => setKind(type), [type]);
   React.useEffect(() => setProduct(productId), [productId]);
 
@@ -86,9 +95,20 @@ export function LeadForm({ type = 'bao-gia', choosable = false, productId = '', 
           Nhung Việt sẽ liên hệ lại trong giờ làm việc ({BRAND.workHours}). Cần gấp, vui lòng gọi{' '}
           <a href={HOTLINE_HREF} className="font-bold text-brand-800">{BRAND.hotline}</a>.
         </p>
-        <button type="button" className="btn btn-outline mt-5" onClick={() => setDone(false)}>
-          Gửi yêu cầu khác
-        </button>
+        {kind === 'koc' ? (
+          <p className="mt-3 text-sm text-stone-600">
+            {user ? (
+              <a href="/tai-khoan?tab=koc" className="btn btn-primary mt-2">Theo dõi trạng thái duyệt KOC</a>
+            ) : (
+              <>Đăng ký tài khoản bằng <b>email vừa nhập</b> để theo dõi trạng thái duyệt tại trang Tài khoản.{' '}
+                <a href="/dang-ky?next=%2Ftai-khoan%3Ftab%3Dkoc" className="font-bold text-brand-800 underline">Tạo tài khoản</a></>
+            )}
+          </p>
+        ) : (
+          <button type="button" className="btn btn-outline mt-5" onClick={() => setDone(false)}>
+            Gửi yêu cầu khác
+          </button>
+        )}
       </div>
     );
   }
