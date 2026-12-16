@@ -6,7 +6,10 @@ import { setSeo } from '../../lib/seo.ts';
 import { CORPORATE_CLIENTS, IMG, KOC, RETAIL_LOGOS } from '../../constants/nv-content.ts';
 import type { PageProps } from '../../types/index.ts';
 import { LeadForm } from '../components/lead-form.tsx';
-import { Container, LogoMarquee, PageHero, SectionHead } from '../components/ui.tsx';
+import { Container, LogoMarquee, PageHero, SectionHead, cx } from '../components/ui.tsx';
+import { useStore } from '../../hooks/use-store.ts';
+import { getSession, subscribeSession } from '../../features/auth/store.ts';
+import { useKocStatus } from './auth.tsx';
 
 function FormCard({ title, sub, children }: { title: string; sub?: string; children?: any }) {
   return (
@@ -74,62 +77,220 @@ export function QuotePage({ query }: PageProps) {
 }
 
 // ------------------------------------------------------------------ KOC & Cộng tác viên (thay trang đại lý)
+const KOC_FAQ = [
+  { q: 'Tham gia có mất phí không?', a: 'Không. Đăng ký KOC / cộng tác viên hoàn toàn miễn phí, không cần vốn và không cần nhập hàng.' },
+  { q: 'Hoa hồng được tính như thế nào?', a: 'Tam Nông sẽ trao đổi chính sách hoa hồng cụ thể khi liên hệ xác nhận đăng ký của anh/chị.' },
+  { q: 'Tôi có phải tự giao hàng không?', a: 'Không. Khách đặt hàng qua mã giới thiệu của anh/chị, Tam Nông lo xác nhận đơn, đóng gói và giao hàng.' },
+  { q: 'Xem trạng thái duyệt ở đâu?', a: 'Đăng nhập rồi vào Tài khoản → KOC & Cộng tác viên. Trạng thái cập nhật ngay khi Tam Nông duyệt hồ sơ.', href: '/tai-khoan?tab=koc', link: 'Mở tài khoản' },
+  { q: 'Kênh nào phù hợp để tham gia?', a: 'TikTok, Facebook, YouTube, Zalo, hoặc bán hàng trực tiếp cho người quen — miễn là anh/chị có cộng đồng quan tâm đến sức khỏe và quà tặng.' },
+];
+const KOC_FIT_ICONS = ['clapperboard', 'store', 'briefcase-business', 'leaf'];
+const KOC_SELL_POINTS = [
+  { icon: 'trees', title: 'Nguồn gốc rõ ràng', text: 'Trang trại nai 200 ha tại Đắk Lắk.', href: '/gioi-thieu#trang-trai' },
+  { icon: 'list-checks', title: 'Quy trình 13 công đoạn', text: 'Từ nhung nai tươi đến lọ thành phẩm.', href: '/quy-trinh-san-xuat' },
+  { icon: 'file-check-2', title: 'Hồ sơ công khai', text: 'HACCP CODEX 2023, kiểm nghiệm, tự công bố.', href: '/ho-so-san-pham' },
+  { icon: 'gift', title: 'Dễ làm quà tặng', text: 'Hộp 3, 6 và 10 lọ × 30 ml sang trọng.', href: '/danh-muc/nhung-nai-mat-ong' },
+];
+
+function KocStatusBanner() {
+  const session = useStore(subscribeSession, getSession);
+  const koc = useKocStatus(!!session.user);
+  if (!session.user || !koc) return null;
+  return (
+    <a href="/tai-khoan?tab=koc" className="mt-6 inline-flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 text-sm ring-1 ring-white/20 transition hover:bg-white/15">
+      <Icon name="badge-check" size={18} className="text-gold-300" />
+      <span>Anh/chị đã đăng ký KOC — trạng thái: <b className="text-gold-300">{koc.statusLabel}</b></span>
+      <Icon name="arrow-right" size={15} />
+    </a>
+  );
+}
+
 export function KocPage() {
   React.useEffect(() => setSeo({ title: 'KOC & Cộng tác viên | Nhung Việt', description: KOC.text }), []);
   return (
     <>
-      <PageHero kicker={KOC.kicker} title={KOC.title} sub={KOC.text} crumbs={[['KOC & Cộng tác viên']]} image={IMG + 'cach-dung.jpg'} />
-      <Container className="py-12">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {KOC.benefits.map((b) => (
-            <div key={b.title} className="rounded-2xl border border-line bg-white p-6 shadow-card">
-              <span className="grid h-12 w-12 place-items-center rounded-full bg-moss-100 text-moss-700"><Icon name={b.icon} size={22} /></span>
-              <h3 className="mt-4 font-bold text-brand-800">{b.title}</h3>
-              <p className="mt-1 text-sm text-stone-600">{b.text}</p>
+      {/* ---------- Đầu trang */}
+      <section className="relative isolate overflow-hidden bg-brand-900 text-white">
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(620px_360px_at_95%_10%,rgba(200,164,106,0.32),transparent_70%),radial-gradient(520px_360px_at_0%_100%,rgba(62,98,74,0.5),transparent_70%)]" />
+        <Container className="grid items-center gap-10 py-12 lg:grid-cols-[1.1fr_0.9fr] lg:py-16">
+          <div>
+            <nav aria-label="Đường dẫn" className="mb-5 flex items-center gap-1.5 text-[12.5px] text-white/60">
+              <a href="/" className="hover:text-white">Trang chủ</a><Icon name="chevron-right" size={13} /><span className="text-white/90">KOC & Cộng tác viên</span>
+            </nav>
+            <span className="inline-flex items-center gap-2 rounded-full bg-gold-400/15 px-3 py-1 text-xs font-bold text-gold-300 ring-1 ring-gold-400/30"><Icon name="sparkles" size={13} /> Chương trình KOC Nhung Việt</span>
+            <h1 className="mt-4 font-display text-[32px] leading-[1.15] font-bold sm:text-[44px]">Chia sẻ món quà sức khỏe, <span className="text-gold-300">nhận hoa hồng</span> mỗi đơn hàng</h1>
+            <p className="mt-4 max-w-xl text-[16px] text-white/80">{KOC.text}</p>
+            <ul className="mt-6 flex flex-wrap gap-2">
+              {['Miễn phí tham gia', 'Không cần vốn', 'Không ôm hàng', 'Tam Nông lo giao hàng'].map((t) => (
+                <li key={t} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[13px] font-semibold"><Icon name="check" size={14} className="text-gold-300" /> {t}</li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href="#dang-ky" className="btn btn-gold btn-lg">Đăng ký ngay <Icon name="arrow-right" size={17} /></a>
+              <a href="#quyen-loi" className="btn btn-ghost-light btn-lg">Xem quyền lợi</a>
             </div>
-          ))}
-        </div>
+            <KocStatusBanner />
+          </div>
 
-        <div className="mt-12 rounded-3xl bg-gradient-to-br from-moss-700 to-moss-900 p-7 text-white sm:p-10">
-          <h2 className="font-display text-2xl font-bold sm:text-3xl">Bắt đầu chỉ với 4 bước</h2>
-          <ol className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Thẻ minh hoạ */}
+          <div className="relative mx-auto w-full max-w-[400px]">
+            <div className="rotate-2 rounded-[28px] bg-white p-5 text-ink shadow-[0_30px_60px_-20px_rgba(0,0,0,0.5)]">
+              <div className="flex items-center gap-3">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-800 font-display text-sm font-bold text-gold-300">KOC</span>
+                <span className="min-w-0 flex-1 text-sm"><b className="block">Kênh của bạn</b><span className="text-stone-500">Chia sẻ hộp quà Nhung Việt</span></span>
+                <Icon name="badge-check" size={20} className="text-moss-600" />
+              </div>
+              <div className="mt-4 overflow-hidden rounded-2xl bg-cream">
+                <img src={IMG + 'hop-6-lo.jpg'} alt="Hộp Nhung nai Mật ong 6 lọ" className="aspect-[4/3] w-full object-cover" />
+              </div>
+              <p className="mt-3 text-[15px] font-bold text-brand-800">Nhung nai Mật ong Đông trùng hạ thảo</p>
+              <p className="text-xs text-stone-500">Hộp 3 · 6 · 10 lọ × 30 ml</p>
+              <div className="mt-4 flex items-center gap-2 border-t border-line pt-4">
+                {[['TikTok', 'music-2'], ['Facebook', 'thumbs-up'], ['YouTube', 'play'], ['Zalo', 'message-circle']].map(([n, ic]) => (
+                  <span key={n} title={n} className="grid h-9 w-9 place-items-center rounded-full bg-cream text-brand-800"><Icon name={ic} size={16} /></span>
+                ))}
+                <span className="ml-auto rounded-full bg-moss-50 px-3 py-1 text-xs font-bold text-moss-700 ring-1 ring-moss-200">Đơn thành công</span>
+              </div>
+            </div>
+            <div className="absolute -bottom-5 -left-4 flex items-center gap-2 rounded-2xl bg-gold-400 px-4 py-2.5 text-sm font-bold text-brand-950 shadow-lift sm:-left-8">
+              <Icon name="badge-percent" size={18} /> Hoa hồng mỗi đơn
+            </div>
+          </div>
+        </Container>
+        <div className="h-1 bg-gradient-to-r from-gold-500 via-gold-300 to-gold-500" />
+      </section>
+
+      {/* ---------- Quyền lợi */}
+      <section id="quyen-loi" className="scroll-mt-24 py-14 lg:py-20">
+        <Container>
+          <SectionHead center kicker="Quyền lợi" title="Anh/chị nhận được gì khi tham gia?" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {KOC.benefits.map((b, i) => (
+              <div key={b.title} className={cx('group relative overflow-hidden rounded-3xl p-6 transition hover:-translate-y-1', i === 0 ? 'bg-brand-800 text-white shadow-lift' : 'border border-line bg-white shadow-card')}>
+                <span className={cx('absolute -top-3 right-3 font-display text-[64px] font-extrabold opacity-10', i === 0 ? 'text-gold-300' : 'text-brand-800')}>0{i + 1}</span>
+                <span className={cx('grid h-12 w-12 place-items-center rounded-2xl', i === 0 ? 'bg-gold-400 text-brand-950' : 'bg-moss-50 text-moss-700')}><Icon name={b.icon} size={22} /></span>
+                <h3 className={cx('mt-5 font-display text-lg font-bold', i === 0 ? 'text-white' : 'text-brand-800')}>{b.title}</h3>
+                <p className={cx('mt-1.5 text-sm', i === 0 ? 'text-white/75' : 'text-stone-600')}>{b.text}</p>
+              </div>
+            ))}
+          </div>
+        </Container>
+      </section>
+
+      {/* ---------- Sản phẩm sẽ giới thiệu */}
+      <section className="bg-cream-200/60 py-14 lg:py-20">
+        <Container className="grid items-center gap-10 lg:grid-cols-[0.95fr_1.05fr]">
+          <div className="grid grid-cols-3 items-end gap-3">
+            {[['hop-3-lo.jpg', 'Hộp 3 lọ'], ['hop-6-lo.jpg', 'Hộp 6 lọ'], ['hop-10-lo.jpg', 'Hộp 10 lọ']].map(([img, label], i) => (
+              <a key={img} href="/danh-muc/nhung-nai-mat-ong" className={cx('group rounded-3xl bg-white p-2.5 shadow-card ring-1 ring-line transition hover:-translate-y-1', i === 1 && 'pb-6 ring-2 ring-gold-400')}>
+                <img src={IMG + img} alt={label} className="aspect-square w-full rounded-2xl object-cover" />
+                <span className="mt-2 block text-center text-[13px] font-bold text-brand-800">{label}</span>
+              </a>
+            ))}
+          </div>
+          <div>
+            <span className="kicker text-gold-700">Sản phẩm giới thiệu</span>
+            <h2 className="section-title mt-2">Sản phẩm có câu chuyện, dễ chia sẻ</h2>
+            <p className="mt-3 text-[15.5px] text-stone-600">Nhung nai Mật ong Đông trùng hạ thảo của Tam Nông có nguồn gốc, quy trình và hồ sơ công khai — anh/chị có sẵn nội dung đáng tin để giới thiệu.</p>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              {KOC_SELL_POINTS.map((p) => (
+                <a key={p.title} href={p.href} className="group flex gap-3 rounded-2xl border border-line bg-white p-4 transition hover:border-gold-400">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-moss-50 text-moss-700"><Icon name={p.icon} size={19} /></span>
+                  <span className="min-w-0 text-sm"><b className="block text-brand-800 group-hover:text-gold-700">{p.title}</b><span className="text-stone-500">{p.text}</span></span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </Container>
+      </section>
+
+      {/* ---------- Lộ trình */}
+      <section className="relative overflow-hidden bg-moss-800 py-14 text-white lg:py-20">
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(500px_300px_at_90%_0%,rgba(200,164,106,0.22),transparent_70%)]" />
+        <Container className="relative">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="kicker text-gold-300">Lộ trình tham gia</span>
+            <h2 className="mt-2 font-display text-[28px] font-bold sm:text-[34px]">Bắt đầu chỉ với 4 bước</h2>
+          </div>
+          <ol className="relative mt-12 grid gap-8 lg:grid-cols-4 lg:gap-6">
+            <span aria-hidden="true" className="absolute top-7 right-[12%] left-[12%] hidden h-0.5 bg-gradient-to-r from-gold-400/20 via-gold-400/70 to-gold-400/20 lg:block" />
             {KOC.steps.map((step, i) => (
-              <li key={step.title} className="relative">
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-gold-400 font-display text-lg font-extrabold text-brand-950">{i + 1}</span>
-                <h3 className="mt-3 font-bold">{step.title}</h3>
-                <p className="mt-1 text-sm text-white/75">{step.text}</p>
+              <li key={step.title} className="relative flex gap-4 lg:flex-col lg:items-center lg:text-center">
+                <span className="relative z-10 grid h-14 w-14 shrink-0 place-items-center rounded-full bg-gold-400 font-display text-xl font-extrabold text-brand-950 ring-8 ring-moss-800">{i + 1}</span>
+                <span className="lg:mt-4">
+                  <b className="block font-display text-lg">{step.title}</b>
+                  <span className="mt-1 block text-sm text-white/75">{step.text}</span>
+                </span>
               </li>
             ))}
           </ol>
-        </div>
+        </Container>
+      </section>
 
-        <div className="mt-12 grid scroll-mt-28 gap-8 lg:grid-cols-[1fr_380px]" id="dang-ky">
+      {/* ---------- Phù hợp với */}
+      <section className="py-14 lg:py-20">
+        <Container>
+          <SectionHead center kicker="Phù hợp với" title="Ai có thể trở thành KOC Nhung Việt?" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {KOC.fits.map((t, i) => (
+              <div key={t} className="flex items-center gap-4 rounded-2xl border border-line bg-white p-5 shadow-card lg:flex-col lg:items-start">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-800"><Icon name={KOC_FIT_ICONS[i] || 'user-round'} size={22} /></span>
+                <p className="text-[15px] font-semibold text-ink">{t}</p>
+              </div>
+            ))}
+          </div>
+        </Container>
+      </section>
+
+      {/* ---------- Đăng ký */}
+      <section id="dang-ky" className="scroll-mt-24 bg-cream-200/60 py-14 lg:py-20">
+        <Container className="grid items-start gap-8 lg:grid-cols-[1fr_380px]">
           <FormCard title="Đăng ký KOC / Cộng tác viên" sub="Miễn phí tham gia. Tam Nông sẽ liên hệ để trao đổi chính sách hoa hồng.">
             <LeadForm type="koc" source="koc" />
           </FormCard>
-          <aside className="grid content-start gap-5">
-            <div className="rounded-3xl border border-line bg-white p-6 shadow-card">
-              <h3 className="font-bold text-brand-800">Phù hợp với</h3>
-              <ul className="mt-3 grid gap-2.5 text-sm text-stone-600">
-                {KOC.fits.map((t) => (
-                  <li key={t} className="flex gap-2.5"><Icon name="check" size={17} className="mt-0.5 shrink-0 text-moss-600" /> {t}</li>
+          <aside className="grid content-start gap-5 lg:sticky lg:top-28">
+            <div className="rounded-3xl bg-brand-800 p-6 text-white">
+              <h3 className="font-display text-lg font-bold">Sau khi gửi đăng ký</h3>
+              <ul className="mt-4 grid gap-3 text-sm text-white/85">
+                {['Tam Nông liên hệ trong giờ làm việc (' + BRAND.workHours + ').', 'Trao đổi chính sách hoa hồng và kênh chia sẻ.', 'Nhận mã giới thiệu cùng bộ hình ảnh sản phẩm.'].map((t, i) => (
+                  <li key={t} className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-400 text-xs font-bold text-brand-950">{i + 1}</span> {t}</li>
                 ))}
               </ul>
+              <a href="/tai-khoan?tab=koc" className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-gold-300 hover:text-gold-200">Theo dõi trạng thái trong tài khoản <Icon name="arrow-right" size={15} /></a>
             </div>
             <ContactCard />
-            <div className="rounded-3xl border border-line bg-cream p-6">
-              <h3 className="font-bold text-brand-800">Doanh nghiệp cần quà tặng số lượng lớn?</h3>
-              <p className="mt-1 text-sm text-stone-600">Hộp 3, 6 và 10 lọ × 30 ml — nhận báo giá riêng theo số lượng.</p>
-              <a href="/yeu-cau-bao-gia?loai=qua-tang" className="btn btn-outline mt-4">Quà tặng doanh nghiệp</a>
-            </div>
           </aside>
-        </div>
+        </Container>
+      </section>
 
-        <div className="mt-12">
+      {/* ---------- Hỏi đáp */}
+      <section className="py-14 lg:py-20">
+        <Container className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+          <div>
+            <span className="kicker text-gold-700">Hỏi đáp</span>
+            <h2 className="section-title mt-2">Câu hỏi thường gặp về KOC</h2>
+            <p className="mt-3 text-[15px] text-stone-600">Chưa thấy câu trả lời? Gọi <a href={HOTLINE_HREF} className="font-semibold text-brand-800">{BRAND.hotline}</a>{ZALO_HREF ? <> hoặc <a href={ZALO_HREF} target="_blank" rel="noopener" className="font-semibold text-brand-800">nhắn Zalo</a></> : null}.</p>
+          </div>
+          <div className="grid gap-3">
+            {KOC_FAQ.map((f, i) => (
+              <details key={f.q} open={i === 0} className="group rounded-2xl border border-line bg-white p-5 shadow-card open:border-gold-300">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-brand-800">
+                  {f.q}
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-cream transition group-open:rotate-45 group-open:bg-gold-400 group-open:text-brand-950"><Icon name="plus" size={16} /></span>
+                </summary>
+                <p className="mt-3 text-[14.5px] text-stone-600">{f.a} {f.href ? <a href={f.href} className="font-semibold text-brand-800 underline">{f.link}</a> : null}</p>
+              </details>
+            ))}
+          </div>
+        </Container>
+      </section>
+
+      <section className="border-t border-line pb-14 pt-12">
+        <Container>
           <SectionHead center kicker="Mạng lưới" title="Sản phẩm Tam Nông có mặt tại" />
           <LogoMarquee logos={RETAIL_LOGOS} />
-        </div>
-      </Container>
+        </Container>
+      </section>
     </>
   );
 }
