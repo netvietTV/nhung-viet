@@ -141,7 +141,7 @@ function SearchBox({ onDone }: { onDone?: () => void }) {
           onChange={(event: any) => setTerm(event.target.value)}
           onFocus={() => { setFocused(true); if (items && items.length) setOpen(true); }}
           onBlur={() => setFocused(false)}
-          placeholder={focused ? 'Thử tìm: ' + hint.word + ' (Enter)' : 'Thử tìm: ' + hint.text + '▏'}
+          placeholder={focused ? hint.word : hint.text + '▏'}
           aria-label="Tìm kiếm sản phẩm"
           className="min-w-0 flex-1 bg-transparent px-3 text-[14.5px] text-ink outline-none placeholder:text-stone-400"
         />
