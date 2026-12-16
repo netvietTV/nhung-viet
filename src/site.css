@@ -126,3 +126,6 @@
 @media (max-width: 1023px) {
   body[data-buybar] .float-contact { bottom: 5.5rem; }
 }
+
+/* Hiệu ứng toả sáng của nút gọi nổi không được tạo thanh cuộn ngang (clip vẫn giữ position: sticky). */
+html, body { overflow-x: clip; }

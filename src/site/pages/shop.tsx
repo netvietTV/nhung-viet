@@ -11,8 +11,10 @@ import { navigate } from '../../lib/router.ts';
 import { setSeo } from '../../lib/seo.ts';
 import type { PageProps } from '../../types/index.ts';
 import { createOrder, fetchOrder, fetchProducts, fetchShopConfig } from '../api.ts';
-import type { Order, ShopConfig } from '../api.ts';
-import { clearCart, getCart, money, refreshCart, removeFromCart, setQty, subscribeCart } from '../cart.ts';
+import type { Order, Product, ShopConfig } from '../api.ts';
+import { addToCart, clearCart, getCart, money, refreshCart, removeFromCart, restoreLine, setQty, subscribeCart, swapLine } from '../cart.ts';
+import type { CartLine } from '../cart.ts';
+import { toast } from '../../features/toast/store.ts';
 import { Container, Empty, ErrorState, Loading, cx } from '../components/ui.tsx';
 
 const PHONE_RE = /^(\+?84|0)\d{8,10}$/;
@@ -69,78 +71,238 @@ function Summary({ subtotal, config, children }: { subtotal: number; config: Sho
 }
 
 // ------------------------------------------------------------------ /gio-hang
+const jarsOf = (name: string) => Number((name.match(/(\d+)\s*lọ/i) || [])[1]) || 0;
+
 export function CartPage() {
   const lines = useStore(subscribeCart, getCart);
   const config = useShopConfig();
+  const [catalog, setCatalog] = React.useState<Product[]>([]);
+  const [removed, setRemoved] = React.useState<{ line: CartLine; index: number } | null>(null);
   React.useEffect(() => setSeo({ title: 'Giỏ hàng | Nhung Việt', noindex: true }), []);
-  // Cập nhật giá / bỏ sản phẩm đã ngừng bán.
+  // Cập nhật giá / bỏ sản phẩm đã ngừng bán; danh sách này cũng dùng cho gợi ý mua kèm.
   React.useEffect(() => {
-    if (!getCart().length) return;
     fetchProducts({ pageSize: 40 }).then((list) => {
-      const dropped = refreshCart(list.items || []);
-      if (dropped) alert(dropped + ' sản phẩm trong giỏ đã ngừng bán hoặc chưa có giá và đã được bỏ ra.');
+      const items = list.items || [];
+      setCatalog(items);
+      if (!getCart().length) return;
+      const dropped = refreshCart(items);
+      if (dropped) toast(dropped + ' sản phẩm trong giỏ đã ngừng bán hoặc chưa có giá và đã được bỏ ra.', 'err');
     }).catch(() => {});
   }, []);
+  React.useEffect(() => {
+    if (!removed) return;
+    const t = setTimeout(() => setRemoved(null), 6000);
+    return () => clearTimeout(t);
+  }, [removed]);
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
+  const saved = lines.reduce((s, l) => s + (l.priceOld && l.priceOld > l.price ? (l.priceOld - l.price) * l.qty : 0), 0);
+  const count = lines.reduce((s, l) => s + l.qty, 0);
+  const ship = subtotal >= config.freeShipFrom || subtotal <= 0 ? 0 : config.shippingFee;
+  const missing = Math.max(0, config.freeShipFrom - subtotal);
+  const inCart = new Set(lines.map((l) => l.id));
+  const hasGift = lines.some((l) => jarsOf(l.name) > 0);
+  // Đã có hộp quà → gợi ý sản phẩm khác dòng (gợi ý đổi hộp lớn hơn nằm ngay trên dòng hàng).
+  const suggestions = catalog.filter((p) => p.price > 0 && !inCart.has(p.id) && !(hasGift && jarsOf(p.name) > 0)).slice(0, 3);
+  // Thanh "Đặt hàng" cố định trên điện thoại → đẩy nút Zalo/Gọi lên.
+  React.useEffect(() => {
+    if (lines.length) document.body.dataset.buybar = '1'; else delete document.body.dataset.buybar;
+    return () => { delete document.body.dataset.buybar; };
+  }, [lines.length]);
+  const gifts = catalog.filter((p) => jarsOf(p.name) > 0 && p.price > 0).sort((a, b) => jarsOf(a.name) - jarsOf(b.name));
+
+  const remove = (l: CartLine) => {
+    setRemoved({ line: l, index: lines.findIndex((x) => x.id === l.id) });
+    removeFromCart(l.id);
+  };
+
+  /** Gợi ý đổi sang hộp lớn hơn trong cùng dòng hộp quà, nếu giá mỗi lọ rẻ hơn. */
+  const upgradeFor = (l: CartLine) => {
+    const jars = jarsOf(l.name);
+    if (!jars) return null;
+    const bigger = gifts.find((p) => jarsOf(p.name) > jars && !inCart.has(p.id));
+    if (!bigger) return null;
+    const perNow = l.price / jars;
+    const perNew = bigger.price / jarsOf(bigger.name);
+    return perNew < perNow ? { product: bigger, save: Math.round(perNow - perNew) } : null;
+  };
 
   return (
-    <Container className="py-10">
-      <Steps current={0} />
-      <h1 className="mb-6 font-display text-3xl font-bold text-brand-800">Giỏ hàng</h1>
-      {!lines.length ? (
-        <Empty
-          icon="shopping-bag"
-          title="Giỏ hàng đang trống"
-          sub="Chọn hộp quà Nhung nai Mật ong hoặc các sản phẩm Nhung Việt khác."
-          action={<a href="/san-pham" className="btn btn-primary">Xem sản phẩm</a>}
-        />
-      ) : (
-        <div className="grid items-start gap-8 lg:grid-cols-[1fr_360px]">
-          <div className="overflow-hidden rounded-3xl border border-line bg-white shadow-card">
-            <ul className="divide-y divide-line">
-              {lines.map((l) => (
-                <li key={l.id} className="flex gap-4 p-4 sm:p-5">
-                  <a href={'/san-pham/' + encodeURIComponent(l.id)} className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-cream sm:h-24 sm:w-24">
-                    <img src={l.thumb} alt={l.name} className="h-full w-full object-cover" />
-                  </a>
-                  <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <a href={'/san-pham/' + encodeURIComponent(l.id)} className="line-clamp-2 font-semibold hover:text-brand-800">{l.name}</a>
-                      <div className="mt-1 flex items-baseline gap-2 text-sm">
-                        <span className="font-semibold text-wine-600">{money(l.price)}</span>
-                        {l.priceOld && l.priceOld > l.price ? <span className="text-stone-400 line-through">{money(l.priceOld)}</span> : null}
+    <>
+      <section className="border-b border-line bg-cream-200/60">
+        <Container className="py-8">
+          <Steps current={0} />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h1 className="font-display text-[28px] font-bold text-brand-800 sm:text-[34px]">Giỏ hàng của bạn</h1>
+            {lines.length ? <span className="text-sm text-stone-500">{count} sản phẩm · {lines.length} loại</span> : null}
+          </div>
+        </Container>
+      </section>
+
+      <Container className="py-8 pb-28 lg:pb-12">
+        {removed ? (
+          <div role="status" className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-sm shadow-card animate-fade-in">
+            <span className="min-w-0 truncate">Đã bỏ <b>{removed.line.name}</b> khỏi giỏ.</span>
+            <button type="button" className="shrink-0 font-semibold text-brand-800 underline" onClick={() => { restoreLine(removed.line, removed.index); setRemoved(null); }}>Hoàn tác</button>
+          </div>
+        ) : null}
+
+        {!lines.length ? (
+          <div className="grid gap-10">
+            <div className="rounded-3xl border border-line bg-white px-6 py-12 text-center shadow-card">
+              <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-cream text-brand-800"><Icon name="shopping-bag" size={30} /></span>
+              <h2 className="mt-4 font-display text-2xl font-bold text-brand-800">Giỏ hàng đang trống</h2>
+              <p className="mt-1 text-stone-600">Chọn hộp quà Nhung nai Mật ong hoặc các sản phẩm Nhung Việt khác.</p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <a href="/san-pham" className="btn btn-primary">Xem sản phẩm</a>
+                <a href="/tra-cuu-don-hang" className="btn btn-outline">Tra cứu đơn đã đặt</a>
+              </div>
+            </div>
+            {gifts.length ? (
+              <div>
+                <h2 className="mb-4 font-display text-xl font-bold text-brand-800">Hộp quà được chọn nhiều</h2>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  {gifts.map((p) => <SuggestCard key={p.id} product={p} />)}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="grid items-start gap-8 lg:grid-cols-[1fr_380px]">
+            <div className="grid gap-4">
+              {/* Thanh miễn phí giao hàng */}
+              <div className={cx('rounded-2xl p-4 ring-1', missing > 0 ? 'bg-white ring-line' : 'bg-moss-50 ring-moss-200')}>
+                <p className="flex items-center gap-2 text-[15px]">
+                  <span className={cx('grid h-8 w-8 shrink-0 place-items-center rounded-full', missing > 0 ? 'bg-gold-100 text-gold-700' : 'bg-moss-600 text-white')}><Icon name={missing > 0 ? 'truck' : 'check'} size={16} /></span>
+                  {missing > 0 ? <span>Mua thêm <b className="text-wine-600">{money(missing)}</b> để được <b>miễn phí giao hàng</b></span> : <b className="text-moss-800">Đơn hàng được miễn phí giao hàng</b>}
+                </p>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-cream-200">
+                  <div className="h-full rounded-full bg-gradient-to-r from-moss-500 to-gold-400 transition-all duration-500" style={{ width: Math.min(100, (subtotal / Math.max(config.freeShipFrom, 1)) * 100) + '%' }} />
+                </div>
+              </div>
+
+              <ul className="grid gap-3">
+                {lines.map((l) => {
+                  const up = upgradeFor(l);
+                  const href = '/san-pham/' + encodeURIComponent(l.id);
+                  return (
+                    <li key={l.id} className="rounded-2xl border border-line bg-white p-4 shadow-card sm:p-5">
+                      <div className="flex gap-4">
+                        <a href={href} className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-line bg-white sm:h-28 sm:w-28">
+                          <img src={l.thumb} alt={l.name} className="h-full w-full object-contain p-1" />
+                        </a>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <div className="flex items-start justify-between gap-3">
+                            <a href={href} className="line-clamp-2 font-semibold leading-snug hover:text-brand-800">{l.name}</a>
+                            <button type="button" onClick={() => remove(l)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-stone-400 hover:bg-wine-50 hover:text-wine-600" aria-label={'Bỏ ' + l.name} title="Bỏ khỏi giỏ">
+                              <Icon name="x" size={17} />
+                            </button>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-baseline gap-2 text-sm">
+                            <span className="font-semibold text-wine-600">{money(l.price)}</span>
+                            {l.priceOld && l.priceOld > l.price ? <span className="text-stone-400 line-through">{money(l.priceOld)}</span> : null}
+                            {jarsOf(l.name) ? <span className="text-xs text-stone-500">· {money(Math.round(l.price / jarsOf(l.name)))}/lọ</span> : null}
+                          </div>
+                          <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+                            <div className="flex h-10 items-center rounded-xl border border-line bg-cream" role="group" aria-label="Số lượng">
+                              <button type="button" className="grid h-10 w-9 place-items-center text-stone-600 hover:text-brand-800" onClick={() => (l.qty > 1 ? setQty(l.id, l.qty - 1) : remove(l))} aria-label="Giảm"><Icon name={l.qty > 1 ? 'minus' : 'trash-2'} size={14} /></button>
+                              <span className="grid h-10 w-10 place-items-center bg-white font-semibold">{l.qty}</span>
+                              <button type="button" className="grid h-10 w-9 place-items-center text-stone-600 hover:text-brand-800" onClick={() => setQty(l.id, l.qty + 1)} aria-label="Tăng"><Icon name="plus" size={14} /></button>
+                            </div>
+                            <b className="font-display text-lg text-ink">{money(l.price * l.qty)}</b>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex items-center justify-between gap-4 sm:justify-end">
-                      <div className="flex h-10 items-center rounded-lg border border-line">
-                        <button type="button" className="grid h-10 w-9 place-items-center text-stone-600" onClick={() => setQty(l.id, l.qty - 1)} aria-label="Giảm"><Icon name="minus" size={14} /></button>
-                        <span className="w-9 text-center font-semibold">{l.qty}</span>
-                        <button type="button" className="grid h-10 w-9 place-items-center text-stone-600" onClick={() => setQty(l.id, l.qty + 1)} aria-label="Tăng"><Icon name="plus" size={14} /></button>
-                      </div>
-                      <b className="w-28 text-right">{money(l.price * l.qty)}</b>
-                      <button type="button" onClick={() => removeFromCart(l.id)} className="grid h-9 w-9 place-items-center rounded-full text-stone-400 hover:bg-wine-50 hover:text-wine-600" aria-label={'Bỏ ' + l.name}>
-                        <Icon name="trash-2" size={17} />
-                      </button>
-                    </div>
+                      {up ? (
+                        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-gold-50 px-4 py-3 text-sm ring-1 ring-gold-200">
+                          <span className="flex min-w-0 items-start gap-2 text-gold-800">
+                            <Icon name="sparkles" size={16} className="mt-0.5 shrink-0" />
+                            <span>Đổi sang <b>Hộp {jarsOf(up.product.name)} lọ</b>, rẻ hơn {money(up.save)}/lọ</span>
+                          </span>
+                          <button type="button" className="shrink-0 font-semibold text-brand-800 underline" onClick={() => { swapLine(l.id, up.product); toast('Đã đổi sang ' + up.product.name, 'ok'); }}>Đổi ngay</button>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-sm">
+                <a href="/san-pham" className="inline-flex items-center gap-1 font-semibold text-brand-800 hover:text-gold-600"><Icon name="arrow-left" size={15} /> Tiếp tục mua sắm</a>
+                <button type="button" className="text-stone-500 hover:text-wine-600" onClick={() => { if (confirm('Xóa toàn bộ giỏ hàng?')) clearCart(); }}>Xóa tất cả</button>
+              </div>
+
+              {suggestions.length ? (
+                <div className="mt-6">
+                  <h2 className="mb-3 font-display text-lg font-bold text-brand-800">Thường được mua kèm</h2>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {suggestions.map((p) => <SuggestCard key={p.id} product={p} compact />)}
                   </div>
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-cream/60 px-5 py-4 text-sm">
-              <a href="/san-pham" className="inline-flex items-center gap-1 font-semibold text-brand-800 hover:text-gold-600"><Icon name="arrow-left" size={15} /> Tiếp tục mua sắm</a>
-              <button type="button" className="text-stone-500 hover:text-wine-600" onClick={() => { if (confirm('Xóa toàn bộ giỏ hàng?')) clearCart(); }}>Xóa giỏ hàng</button>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Tóm tắt */}
+            <div className="grid gap-4 lg:sticky lg:top-28">
+              <div className="rounded-3xl border border-line bg-white p-6 shadow-card">
+                <h2 className="font-display text-lg font-bold text-brand-800">Tóm tắt đơn hàng</h2>
+                <dl className="mt-4 grid gap-2.5 text-[15px]">
+                  <div className="flex justify-between"><dt className="text-stone-600">Tạm tính ({count} sản phẩm)</dt><dd className="font-semibold">{money(subtotal)}</dd></div>
+                  {saved > 0 ? <div className="flex justify-between text-moss-700"><dt>Đã tiết kiệm</dt><dd className="font-semibold">−{money(saved)}</dd></div> : null}
+                  <div className="flex justify-between"><dt className="text-stone-600">Phí giao hàng</dt><dd className={cx('font-semibold', !ship && 'text-moss-700')}>{ship ? money(ship) : 'Miễn phí'}</dd></div>
+                  <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-line pt-3">
+                    <dt className="font-bold">Tổng cộng</dt>
+                    <dd className="font-display text-[26px] font-bold text-wine-600">{money(subtotal + ship)}</dd>
+                  </div>
+                </dl>
+                <a href="/thanh-toan" className="btn btn-primary btn-lg mt-5 w-full">Tiến hành đặt hàng <Icon name="arrow-right" size={17} /></a>
+                <ul className="mt-5 grid gap-2 text-[13px] text-stone-600">
+                  <li className="flex items-center gap-2"><Icon name="user-round-check" size={15} className="text-moss-600" /> Không cần tạo tài khoản</li>
+                  <li className="flex items-center gap-2"><Icon name="hand-coins" size={15} className="text-moss-600" /> Thanh toán khi nhận hàng hoặc chuyển khoản</li>
+                  <li className="flex items-center gap-2"><Icon name="phone-call" size={15} className="text-moss-600" /> Nhân viên gọi xác nhận trước khi giao</li>
+                </ul>
+              </div>
+              <div className="flex items-center gap-3 rounded-2xl bg-brand-800 p-4 text-white">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-gold-300"><Icon name="headset" size={19} /></span>
+                <span className="min-w-0 flex-1 text-sm leading-tight">Cần tư vấn chọn quà?<b className="block text-base">{BRAND.hotline}</b></span>
+                <a href={HOTLINE_HREF} className="btn btn-gold !px-4 !py-2">Gọi</a>
+              </div>
             </div>
           </div>
-          <div className="lg:sticky lg:top-28">
-            <Summary subtotal={subtotal} config={config}>
-              <a href="/thanh-toan" className="btn btn-primary btn-lg mt-5 w-full">Tiến hành đặt hàng <Icon name="arrow-right" size={17} /></a>
-              <p className="mt-3 text-center text-xs text-stone-500">Không cần tạo tài khoản · Thanh toán khi nhận hàng</p>
-            </Summary>
+        )}
+      </Container>
+
+      {lines.length ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1 leading-tight">
+              <small className="text-xs text-stone-500">Tổng cộng{ship ? '' : ' · miễn phí giao'}</small>
+              <b className="block font-display text-xl text-wine-600">{money(subtotal + ship)}</b>
+            </div>
+            <a href="/thanh-toan" className="btn btn-primary">Đặt hàng <Icon name="arrow-right" size={16} /></a>
           </div>
         </div>
-      )}
-    </Container>
+      ) : null}
+    </>
+  );
+}
+
+function SuggestCard({ product, compact = false }: { product: Product; compact?: boolean }) {
+  const href = '/san-pham/' + encodeURIComponent(product.id);
+  return (
+    <div className={cx('group flex items-center gap-3 rounded-2xl border border-line bg-white p-3 shadow-card transition hover:shadow-lift', !compact && 'sm:flex-col sm:items-stretch sm:p-4')}>
+      <a href={href} className={cx('shrink-0 overflow-hidden rounded-xl bg-white', compact ? 'h-16 w-16' : 'h-20 w-20 sm:aspect-square sm:h-auto sm:w-full')}>
+        <img src={product.thumb} alt={product.name} loading="lazy" className="h-full w-full object-contain transition duration-500 group-hover:scale-105" />
+      </a>
+      <div className="min-w-0 flex-1">
+        <a href={href} className="line-clamp-2 text-sm leading-snug font-semibold hover:text-brand-800">{product.name}</a>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <span className="text-sm font-bold text-wine-600">{money(product.price)}</span>
+          <button type="button" onClick={() => addToCart(product)} aria-label={'Thêm ' + product.name}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-800 text-gold-300 transition hover:scale-105"><Icon name="plus" size={15} /></button>
+        </div>
+      </div>
+    </div>
   );
 }
 

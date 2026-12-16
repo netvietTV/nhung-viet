@@ -73,6 +73,26 @@ export function removeFromCart(id: string) {
   save(lines.filter((l) => l.id !== id));
 }
 
+/** Đưa lại một dòng vừa bỏ (nút "Hoàn tác") về đúng vị trí cũ. */
+export function restoreLine(line: CartLine, index: number) {
+  if (lines.some((l) => l.id === line.id)) return;
+  const next = lines.slice();
+  next.splice(Math.max(0, Math.min(index, next.length)), 0, line);
+  save(next);
+}
+
+/** Thay một dòng bằng sản phẩm khác, giữ số lượng và vị trí (vd đổi Hộp 3 lọ → Hộp 6 lọ). */
+export function swapLine(id: string, product: Product) {
+  const at = lines.findIndex((l) => l.id === id);
+  if (at < 0 || !(product.price > 0)) return;
+  const qty = lines[at].qty;
+  const rest = lines.filter((l) => l.id !== id && l.id !== product.id);
+  const merged = lines.find((l) => l.id === product.id);
+  const line: CartLine = { id: product.id, name: product.name, thumb: product.thumb, price: product.price, priceOld: product.priceOld, qty: Math.min(MAX_QTY, qty + (merged ? merged.qty : 0)) };
+  rest.splice(Math.min(at, rest.length), 0, line);
+  save(rest);
+}
+
 export function clearCart() {
   save([]);
 }
