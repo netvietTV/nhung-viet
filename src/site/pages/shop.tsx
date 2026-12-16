@@ -43,33 +43,6 @@ function useShopConfig(): ShopConfig {
   return data || { shippingFee: 30000, freeShipFrom: 1000000, payments: { cod: 'Thanh toán khi nhận hàng (COD)', bank: 'Chuyển khoản ngân hàng' } };
 }
 
-function Summary({ subtotal, config, children }: { subtotal: number; config: ShopConfig; children?: any }) {
-  const ship = subtotal >= config.freeShipFrom || subtotal <= 0 ? 0 : config.shippingFee;
-  const missing = config.freeShipFrom - subtotal;
-  return (
-    <div className="rounded-3xl border border-line bg-white p-6 shadow-card">
-      <h2 className="font-display text-lg font-bold text-brand-800">Tóm tắt đơn hàng</h2>
-      <dl className="mt-4 grid gap-2.5 text-[15px]">
-        <div className="flex justify-between"><dt className="text-stone-600">Tạm tính</dt><dd className="font-semibold">{money(subtotal)}</dd></div>
-        <div className="flex justify-between"><dt className="text-stone-600">Phí giao hàng</dt><dd className="font-semibold">{ship ? money(ship) : 'Miễn phí'}</dd></div>
-        <div className="mt-2 flex items-baseline justify-between border-t border-line pt-3">
-          <dt className="font-bold">Tổng cộng</dt>
-          <dd className="font-display text-2xl font-bold text-wine-600">{money(subtotal + ship)}</dd>
-        </div>
-      </dl>
-      {missing > 0 && subtotal > 0 ? (
-        <div className="mt-4 rounded-xl bg-moss-50 p-3 text-[13px] text-moss-800">
-          <div className="flex items-center gap-1.5"><Icon name="truck" size={15} /> Mua thêm <b>{money(missing)}</b> để được miễn phí giao hàng</div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white">
-            <div className="h-full rounded-full bg-gold-500" style={{ width: Math.min(100, (subtotal / config.freeShipFrom) * 100) + '%' }} />
-          </div>
-        </div>
-      ) : null}
-      {children}
-    </div>
-  );
-}
-
 // ------------------------------------------------------------------ /gio-hang
 const jarsOf = (name: string) => Number((name.match(/(\d+)\s*lọ/i) || [])[1]) || 0;
 
@@ -307,25 +280,91 @@ function SuggestCard({ product, compact = false }: { product: Product; compact?:
 }
 
 // ------------------------------------------------------------------ /thanh-toan
-const EMPTY_FORM = { name: '', phone: '', email: '', address: '', note: '', payment: 'cod' };
+/** 34 tỉnh / thành phố (sau sắp xếp đơn vị hành chính 2025). */
+const PROVINCES = [
+  'TP. Hồ Chí Minh', 'Hà Nội', 'Hải Phòng', 'Đà Nẵng', 'Cần Thơ', 'Huế',
+  'An Giang', 'Bắc Ninh', 'Cà Mau', 'Cao Bằng', 'Đắk Lắk', 'Điện Biên', 'Đồng Nai', 'Đồng Tháp', 'Gia Lai', 'Hà Tĩnh',
+  'Hưng Yên', 'Khánh Hòa', 'Lai Châu', 'Lâm Đồng', 'Lạng Sơn', 'Lào Cai', 'Nghệ An', 'Ninh Bình', 'Phú Thọ', 'Quảng Ngãi',
+  'Quảng Ninh', 'Quảng Trị', 'Sơn La', 'Tây Ninh', 'Thái Nguyên', 'Thanh Hóa', 'Tuyên Quang', 'Vĩnh Long',
+];
+const NOTE_CHIPS = ['Gọi trước khi giao', 'Giao giờ hành chính', 'Gói quà tặng', 'Cần xuất hoá đơn công ty'];
+const ADDRESS_KEY = 'nv-checkout-address-v1';
+const EMPTY_FORM = { name: '', phone: '', email: '', street: '', ward: '', province: '', note: '', payment: 'cod' };
+type FormKey = keyof typeof EMPTY_FORM;
+
+function loadSavedAddress(): Partial<typeof EMPTY_FORM> {
+  try { return JSON.parse(localStorage.getItem(ADDRESS_KEY) || '{}') || {}; } catch (_) { return {}; }
+}
+
+function Field({ label, error, hint, className = '', children }: { label: string; error?: string; hint?: string; className?: string; children: any }) {
+  return (
+    <label className={cx('grid content-start gap-1.5', className)}>
+      <span className="field-label">{label}</span>
+      {children}
+      {error ? <small className="flex items-center gap-1 text-[12.5px] text-wine-600"><Icon name="circle-alert" size={13} /> {error}</small> : hint ? <small className="text-[12.5px] text-stone-500">{hint}</small> : null}
+    </label>
+  );
+}
+
+function SectionCard({ no, title, sub, children }: { no: number; title: string; sub?: any; children: any }) {
+  return (
+    <section className="rounded-3xl border border-line bg-white p-5 shadow-card sm:p-7">
+      <div className="mb-5 flex items-start gap-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-800 text-sm font-bold text-gold-300">{no}</span>
+        <div>
+          <h2 className="font-display text-xl font-bold text-brand-800">{title}</h2>
+          {sub ? <p className="mt-0.5 text-sm text-stone-500">{sub}</p> : null}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export function CheckoutPage() {
   const lines = useStore(subscribeCart, getCart);
   const config = useShopConfig();
-  const [form, setForm] = React.useState(EMPTY_FORM);
+  const [form, setForm] = React.useState(() => ({ ...EMPTY_FORM, ...loadSavedAddress() }));
+  const [remember, setRemember] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [errors, setErrors] = React.useState<Partial<Record<FormKey, string>>>({});
   const session = useStore(subscribeSession, getSession);
   React.useEffect(() => setSeo({ title: 'Thanh toán | Nhung Việt', noindex: true }), []);
+  // Lấy tên / ảnh / giá mới nhất trước khi đặt (server vẫn tính lại giá khi tạo đơn).
+  React.useEffect(() => {
+    if (!getCart().length) return;
+    fetchProducts({ pageSize: 40 }).then((list) => {
+      const dropped = refreshCart(list.items || []);
+      if (dropped) toast(dropped + ' sản phẩm trong giỏ đã ngừng bán hoặc chưa có giá và đã được bỏ ra.', 'err');
+    }).catch(() => {});
+  }, []);
   // Đã đăng nhập: điền sẵn họ tên / SĐT / email (không ghi đè chữ khách đã gõ).
   React.useEffect(() => {
     const u = session.user;
     if (!u) return;
     setForm((f) => ({ ...f, name: f.name || u.name || '', phone: f.phone || u.phone || '', email: f.email || u.email || '' }));
   }, [session.user && session.user.id]);
+  React.useEffect(() => {
+    if (lines.length) document.body.dataset.buybar = '1'; else delete document.body.dataset.buybar;
+    return () => { delete document.body.dataset.buybar; };
+  }, [lines.length]);
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
-  const set = (key: keyof typeof EMPTY_FORM) => (e: any) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const saved = lines.reduce((s, l) => s + (l.priceOld && l.priceOld > l.price ? (l.priceOld - l.price) * l.qty : 0), 0);
+  const count = lines.reduce((s, l) => s + l.qty, 0);
+  const ship = subtotal >= config.freeShipFrom || subtotal <= 0 ? 0 : config.shippingFee;
+  const missing = Math.max(0, config.freeShipFrom - subtotal);
+  const set = (key: FormKey) => (e: any) => {
+    const value = e.target.value;
+    setForm((f) => ({ ...f, [key]: value }));
+    if (errors[key]) setErrors((x) => ({ ...x, [key]: '' }));
+  };
+  const toggleNote = (chip: string) => setForm((f) => {
+    const parts = f.note.split(/\s*;\s*/).filter(Boolean);
+    const next = parts.includes(chip) ? parts.filter((p) => p !== chip) : [...parts, chip];
+    return { ...f, note: next.join('; ') };
+  });
 
   if (!lines.length) {
     return (
@@ -335,19 +374,40 @@ export function CheckoutPage() {
     );
   }
 
+  const validate = () => {
+    const phone = form.phone.replace(/[\s.()-]/g, '');
+    const next: Partial<Record<FormKey, string>> = {};
+    if (form.name.trim().length < 2) next.name = 'Vui lòng nhập họ tên người nhận.';
+    if (!PHONE_RE.test(phone)) next.phone = 'Số điện thoại chưa đúng (VD: 0938 133 830).';
+    if (form.email.trim() && !/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = 'Email chưa đúng định dạng.';
+    if (form.street.trim().length < 4) next.street = 'Nhập số nhà và tên đường.';
+    if (form.ward.trim().length < 2) next.ward = 'Nhập phường / xã.';
+    if (!form.province) next.province = 'Chọn tỉnh / thành phố.';
+    return { next, phone };
+  };
+
   const submit = async (e: any) => {
     e.preventDefault();
     setError('');
-    const phone = form.phone.replace(/[\s.()-]/g, '');
-    if (form.name.trim().length < 2) return setError('Vui lòng nhập họ tên người nhận.');
-    if (!PHONE_RE.test(phone)) return setError('Số điện thoại chưa đúng (VD: 0938 133 830).');
-    if (form.address.trim().length < 10) return setError('Vui lòng nhập địa chỉ đầy đủ: số nhà, đường, phường/xã, tỉnh/thành.');
+    const { next, phone } = validate();
+    setErrors(next);
+    const first = Object.keys(next)[0];
+    if (first) {
+      const el = document.querySelector('[name="' + first + '"]') as HTMLElement | null;
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus({ preventScroll: true }); }
+      return;
+    }
+    const address = [form.street.trim(), form.ward.trim(), form.province].filter(Boolean).join(', ');
     setBusy(true);
     try {
       const result = await createOrder({
         items: lines.map((l) => ({ id: l.id, qty: l.qty })),
-        name: form.name.trim(), phone, email: form.email.trim(), address: form.address.trim(), note: form.note.trim(), payment: form.payment,
+        name: form.name.trim(), phone, email: form.email.trim(), address, note: form.note.trim(), payment: form.payment,
       });
+      try {
+        if (remember) localStorage.setItem(ADDRESS_KEY, JSON.stringify({ name: form.name.trim(), phone, email: form.email.trim(), street: form.street.trim(), ward: form.ward.trim(), province: form.province }));
+        else localStorage.removeItem(ADDRESS_KEY);
+      } catch (_) { /* bỏ qua */ }
       clearCart();
       navigate('/don-hang/' + result.code + '?sdt=' + encodeURIComponent(result.phone) + '&moi=1');
     } catch (err) {
@@ -356,65 +416,154 @@ export function CheckoutPage() {
     }
   };
 
+  const inputCls = (key: FormKey) => cx('field-input', errors[key] && '!border-wine-400 !ring-wine-100');
+
   return (
-    <Container className="py-10">
-      <Steps current={1} />
-      <form onSubmit={submit} className="grid items-start gap-8 lg:grid-cols-[1fr_380px]" noValidate>
-        <div className="grid gap-6">
-          <section className="rounded-3xl border border-line bg-white p-6 shadow-card sm:p-8">
-            <h1 className="font-display text-2xl font-bold text-brand-800">Thông tin giao hàng</h1>
-            {session.user ? (
-              <p className="mt-1 text-sm text-stone-500">Đơn sẽ được lưu vào <a href="/tai-khoan" className="font-semibold text-brand-800 underline">tài khoản của anh/chị</a>. Nhung Việt gọi xác nhận đơn trước khi giao.</p>
+    <>
+      <section className="border-b border-line bg-cream-200/60">
+        <Container className="py-8">
+          <Steps current={1} />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h1 className="font-display text-[28px] font-bold text-brand-800 sm:text-[34px]">Thông tin đặt hàng</h1>
+            <span className="inline-flex items-center gap-1.5 text-sm text-stone-500"><Icon name="lock" size={14} /> Thông tin chỉ dùng để giao hàng</span>
+          </div>
+        </Container>
+      </section>
+
+      <Container className="py-8 pb-28 lg:pb-12">
+        <form id="checkout-form" onSubmit={submit} className="grid items-start gap-8 lg:grid-cols-[1fr_400px]" noValidate>
+          <div className="grid gap-5">
+            {!session.user ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-4 text-sm ring-1 ring-line">
+                <span className="flex items-center gap-2 text-stone-600"><Icon name="user-round" size={16} className="text-gold-600" /> Đã có tài khoản? Đăng nhập để lưu đơn và theo dõi trong mục Tài khoản.</span>
+                <a href="/dang-nhap?next=%2Fthanh-toan" className="font-semibold text-brand-800 underline">Đăng nhập</a>
+              </div>
             ) : (
-              <p className="mt-1 text-sm text-stone-500">
-                Không cần tài khoản. <a href="/dang-nhap?next=%2Fthanh-toan" className="font-semibold text-brand-800 underline">Đăng nhập</a> để lưu đơn và tự điền thông tin lần sau.
-              </p>
+              <div className="flex items-center gap-2 rounded-2xl bg-moss-50 px-5 py-4 text-sm text-moss-800 ring-1 ring-moss-200">
+                <Icon name="badge-check" size={16} /> Đơn sẽ được lưu vào <a href="/tai-khoan" className="font-semibold underline">tài khoản của anh/chị</a>.
+              </div>
             )}
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <label className="grid gap-1.5"><span className="field-label">Họ tên người nhận *</span><input className="field-input" autoComplete="name" value={form.name} onChange={set('name')} placeholder="Nguyễn Văn A" /></label>
-              <label className="grid gap-1.5"><span className="field-label">Số điện thoại *</span><input className="field-input" autoComplete="tel" inputMode="tel" value={form.phone} onChange={set('phone')} placeholder="0938 133 830" /></label>
-              <label className="grid gap-1.5 sm:col-span-2"><span className="field-label">Địa chỉ nhận hàng *</span><input className="field-input" autoComplete="street-address" value={form.address} onChange={set('address')} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" /></label>
-              <label className="grid gap-1.5"><span className="field-label">Email (để nhận thông tin đơn)</span><input className="field-input" type="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder="ten@email.com" /></label>
-              <label className="grid gap-1.5"><span className="field-label">Ghi chú</span><input className="field-input" value={form.note} onChange={set('note')} placeholder="Giao giờ hành chính, gói quà…" /></label>
-            </div>
-          </section>
 
-          <section className="rounded-3xl border border-line bg-white p-6 shadow-card sm:p-8">
-            <h2 className="font-display text-xl font-bold text-brand-800">Phương thức thanh toán</h2>
-            <div className="mt-4 grid gap-3">
-              {Object.entries(config.payments).map(([key, label]) => (
-                <label key={key} className={cx('flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition', form.payment === key ? 'border-brand-700 bg-brand-50' : 'border-line hover:border-brand-300')}>
-                  <input type="radio" name="payment" value={key} checked={form.payment === key} onChange={set('payment')} className="mt-1 accent-[#6b1d1a]" />
-                  <span className="grid gap-0.5">
-                    <b className="flex items-center gap-2"><Icon name={key === 'bank' ? 'landmark' : 'banknote'} size={17} className="text-gold-600" /> {label}</b>
-                    <small className="text-stone-500">{key === 'bank' ? 'Nhân viên gửi số tài khoản qua Zalo / điện thoại khi xác nhận đơn.' : 'Kiểm tra hàng rồi thanh toán cho nhân viên giao hàng.'}</small>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </section>
-        </div>
+            <SectionCard no={1} title="Người nhận" sub="Nhung Việt gọi số này để xác nhận đơn trước khi giao.">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Họ tên *" error={errors.name}><input name="name" className={inputCls('name')} autoComplete="name" value={form.name} onChange={set('name')} placeholder="Nguyễn Văn A" /></Field>
+                <Field label="Số điện thoại *" error={errors.phone}><input name="phone" className={inputCls('phone')} autoComplete="tel" inputMode="tel" value={form.phone} onChange={set('phone')} placeholder="0938 133 830" /></Field>
+                <Field label="Email" error={errors.email} hint="Không bắt buộc — để nhận thông tin đơn hàng." className="sm:col-span-2"><input name="email" className={inputCls('email')} type="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder="ten@email.com" /></Field>
+              </div>
+            </SectionCard>
 
-        <div className="lg:sticky lg:top-28">
-          <Summary subtotal={subtotal} config={config}>
-            <ul className="mt-5 grid max-h-64 gap-3 overflow-auto border-t border-line pt-4">
-              {lines.map((l) => (
-                <li key={l.id} className="flex items-center gap-3 text-sm">
-                  <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-cream">
-                    <img src={l.thumb} alt="" className="h-full w-full object-cover" />
-                  </span>
-                  <span className="line-clamp-2 flex-1">{l.name} <span className="text-stone-500">× {l.qty}</span></span>
-                  <b>{money(l.price * l.qty)}</b>
-                </li>
-              ))}
+            <SectionCard no={2} title="Địa chỉ giao hàng" sub="Giao hàng toàn quốc.">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Số nhà, tên đường *" error={errors.street} className="sm:col-span-2"><input name="street" className={inputCls('street')} autoComplete="address-line1" value={form.street} onChange={set('street')} placeholder="VD: 59 đường số 03, Thăng Long Home Hưng Phú" /></Field>
+                <Field label="Phường / Xã *" error={errors.ward}><input name="ward" className={inputCls('ward')} autoComplete="address-level3" value={form.ward} onChange={set('ward')} placeholder="VD: Phường Tam Bình" /></Field>
+                <Field label="Tỉnh / Thành phố *" error={errors.province}>
+                  <select name="province" className={inputCls('province')} value={form.province} onChange={set('province')} autoComplete="address-level1">
+                    <option value="">— Chọn tỉnh / thành —</option>
+                    {PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </Field>
+                <div className="grid content-start gap-1.5 sm:col-span-2">
+                  <span className="field-label">Ghi chú cho đơn hàng</span>
+                  <div className="flex flex-wrap gap-2">
+                    {NOTE_CHIPS.map((chip) => {
+                      const on = form.note.split(/\s*;\s*/).includes(chip);
+                      return (
+                        <button key={chip} type="button" onClick={() => toggleNote(chip)} aria-pressed={on}
+                          className={cx('inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[13px] font-semibold transition', on ? 'border-brand-800 bg-brand-800 text-white' : 'border-line bg-white text-stone-600 hover:border-brand-300')}>
+                          <Icon name={on ? 'check' : 'plus'} size={13} /> {chip}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <textarea name="note" rows={2} aria-label="Ghi chú cho đơn hàng" className="field-input mt-1" value={form.note} onChange={set('note')} placeholder="Yêu cầu khác (không bắt buộc)" />
+                </div>
+              </div>
+              <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm text-stone-600">
+                <input type="checkbox" checked={remember} onChange={(e: any) => setRemember(e.target.checked)} className="h-4 w-4 accent-[#6b1d1a]" />
+                Lưu thông tin trên trình duyệt này cho lần đặt sau
+              </label>
+            </SectionCard>
+
+            <SectionCard no={3} title="Phương thức thanh toán">
+              <div className="grid gap-3 sm:grid-cols-2">
+                {Object.entries(config.payments).map(([key, label]) => {
+                  const on = form.payment === key;
+                  return (
+                    <label key={key} className={cx('relative flex cursor-pointer flex-col gap-2 rounded-2xl border-2 p-4 transition', on ? 'border-brand-800 bg-brand-50' : 'border-line hover:border-brand-300')}>
+                      <input type="radio" name="payment" value={key} checked={on} onChange={set('payment')} className="sr-only" />
+                      <span className="flex items-center gap-3">
+                        <span className={cx('grid h-10 w-10 place-items-center rounded-xl', on ? 'bg-brand-800 text-gold-300' : 'bg-cream text-brand-800')}><Icon name={key === 'bank' ? 'landmark' : 'banknote'} size={19} /></span>
+                        <b className="leading-snug">{label}</b>
+                      </span>
+                      <small className="text-[13px] text-stone-500">{key === 'bank' ? 'Nhân viên gửi số tài khoản qua Zalo / điện thoại khi xác nhận đơn.' : 'Kiểm tra hàng rồi thanh toán cho nhân viên giao hàng.'}</small>
+                      <span className={cx('absolute top-3 right-3 grid h-5 w-5 place-items-center rounded-full border-2', on ? 'border-brand-800 bg-brand-800 text-white' : 'border-line')}>{on ? <Icon name="check" size={12} /> : null}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </SectionCard>
+          </div>
+
+          {/* ---------- Đơn hàng */}
+          <div className="grid gap-4 lg:sticky lg:top-28">
+            <div className="rounded-3xl border border-line bg-white p-6 shadow-card">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-lg font-bold text-brand-800">Đơn hàng ({count})</h2>
+                <a href="/gio-hang" className="text-sm font-semibold text-brand-800 hover:text-gold-600">Sửa</a>
+              </div>
+              <ul className="mt-4 grid max-h-72 gap-3 overflow-auto">
+                {lines.map((l) => (
+                  <li key={l.id} className="flex items-center gap-3 text-sm">
+                    <span className="relative h-14 w-14 shrink-0 rounded-xl border border-line bg-white">
+                      <img src={l.thumb} alt="" className="h-full w-full rounded-xl object-contain p-0.5" />
+                      <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-800 px-1 text-[11px] font-bold text-white">{l.qty}</span>
+                    </span>
+                    <span className="line-clamp-2 flex-1 leading-snug">{l.name}</span>
+                    <b className="whitespace-nowrap">{money(l.price * l.qty)}</b>
+                  </li>
+                ))}
+              </ul>
+              <dl className="mt-5 grid gap-2.5 border-t border-line pt-4 text-[15px]">
+                <div className="flex justify-between"><dt className="text-stone-600">Tạm tính</dt><dd className="font-semibold">{money(subtotal)}</dd></div>
+                {saved > 0 ? <div className="flex justify-between text-moss-700"><dt>Đã tiết kiệm</dt><dd className="font-semibold">−{money(saved)}</dd></div> : null}
+                <div className="flex justify-between"><dt className="text-stone-600">Phí giao hàng</dt><dd className={cx('font-semibold', !ship && 'text-moss-700')}>{ship ? money(ship) : 'Miễn phí'}</dd></div>
+                <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-line pt-3">
+                  <dt className="font-bold">Tổng thanh toán</dt>
+                  <dd className="font-display text-[26px] font-bold text-wine-600">{money(subtotal + ship)}</dd>
+                </div>
+              </dl>
+              {missing > 0 ? (
+                <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-gold-50 px-3 py-2 text-[13px] text-gold-800">
+                  <Icon name="truck" size={14} /> Mua thêm {money(missing)} để miễn phí giao — <a href="/san-pham" className="font-semibold underline">thêm sản phẩm</a>
+                </p>
+              ) : null}
+              {error ? <p className="mt-4 flex gap-2 rounded-xl bg-wine-50 p-3 text-sm text-wine-700" role="alert"><Icon name="circle-alert" size={16} className="mt-0.5 shrink-0" /> {error}</p> : null}
+              <button type="submit" disabled={busy} className="btn btn-primary btn-lg mt-5 w-full">
+                {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Đang đặt hàng…</> : <>Đặt hàng · {money(subtotal + ship)}</>}
+              </button>
+              <p className="mt-3 text-center text-xs text-stone-500">
+                Bấm “Đặt hàng” là anh/chị đồng ý với <a href="/chinh-sach-bao-mat" className="underline">chính sách bảo mật</a> của Nhung Việt.
+              </p>
+            </div>
+            <ul className="grid gap-2 rounded-2xl bg-white p-4 text-[13px] text-stone-600 ring-1 ring-line">
+              <li className="flex items-center gap-2"><Icon name="phone-call" size={15} className="text-moss-600" /> Nhân viên gọi xác nhận trước khi giao</li>
+              <li className="flex items-center gap-2"><Icon name="package-check" size={15} className="text-moss-600" /> Kiểm tra hàng khi nhận (với đơn COD)</li>
+              <li className="flex items-center gap-2"><Icon name="headset" size={15} className="text-moss-600" /> Cần hỗ trợ: <a href={HOTLINE_HREF} className="font-semibold text-brand-800">{BRAND.hotline}</a></li>
             </ul>
-            {error ? <p className="mt-4 rounded-xl bg-wine-50 p-3 text-sm text-wine-700" role="alert">{error}</p> : null}
-            <button type="submit" disabled={busy} className="btn btn-primary btn-lg mt-5 w-full">{busy ? 'Đang đặt hàng…' : 'Đặt hàng'}</button>
-            <a href="/gio-hang" className="mt-3 block text-center text-sm font-semibold text-brand-800 hover:text-gold-600">← Sửa giỏ hàng</a>
-          </Summary>
+          </div>
+        </form>
+      </Container>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1 leading-tight">
+            <small className="text-xs text-stone-500">Tổng thanh toán{ship ? '' : ' · miễn phí giao'}</small>
+            <b className="block font-display text-xl text-wine-600">{money(subtotal + ship)}</b>
+          </div>
+          <button type="submit" form="checkout-form" disabled={busy} className="btn btn-primary">{busy ? 'Đang gửi…' : 'Đặt hàng'}</button>
         </div>
-      </form>
-    </Container>
+      </div>
+    </>
   );
 }
 
