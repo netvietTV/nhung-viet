@@ -32,60 +32,128 @@ export function useSession() {
 }
 
 // ------------------------------------------------------------------ khung trang đăng nhập / đăng ký
-function AuthShell({ title, sub, children }: { title: string; sub: string; children: any }) {
+function AuthShell({ mode, next, children }: { mode: 'login' | 'signup'; next: string; children: any }) {
   const perks = [
-    { icon: 'package-search', text: 'Theo dõi mọi đơn hàng ở một nơi' },
-    { icon: 'zap', text: 'Tự điền thông tin giao hàng khi đặt lần sau' },
-    { icon: 'shield-check', text: 'Bảo mật phiên đăng nhập, đăng xuất từ xa' },
+    { icon: 'package-search', title: 'Theo dõi đơn hàng', text: 'Mọi đơn đã đặt nằm gọn ở một nơi.' },
+    { icon: 'zap', title: 'Đặt hàng nhanh hơn', text: 'Tự điền họ tên, số điện thoại khi thanh toán.' },
+    { icon: 'badge-percent', title: 'Đăng ký KOC', text: 'Theo dõi trạng thái duyệt ngay trong tài khoản.' },
   ];
+  const q = next !== '/tai-khoan' ? '?next=' + encodeURIComponent(next) : '';
+  const fromCheckout = next.startsWith('/thanh-toan');
   return (
-    <Container className="py-10 sm:py-14">
-      <div className="mx-auto grid max-w-5xl overflow-hidden rounded-[32px] border border-line bg-white shadow-lift lg:grid-cols-[0.9fr_1.1fr]">
-        <aside className="relative isolate hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 p-10 text-white lg:flex">
-          <img src={IMG + 'cach-dung.jpg'} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-20" />
-          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(420px_280px_at_80%_10%,rgba(200,164,106,0.3),transparent_70%)]" />
-          <div>
-            <span className="kicker text-gold-300">Tài khoản {BRAND.name}</span>
-            <h2 className="mt-3 font-display text-3xl leading-tight font-bold">Mua sắm nhanh hơn, theo dõi đơn dễ hơn</h2>
+    <section className="bg-cream-200/50">
+      <Container className="py-8 sm:py-12">
+        <div className="mx-auto grid max-w-[1080px] overflow-hidden rounded-[28px] border border-line bg-white shadow-lift lg:grid-cols-[1fr_1fr]">
+          {/* Cột thương hiệu */}
+          <aside className="relative isolate hidden overflow-hidden bg-brand-900 p-10 text-white lg:flex lg:flex-col">
+            <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(520px_320px_at_100%_0%,rgba(200,164,106,0.35),transparent_70%),radial-gradient(420px_300px_at_0%_100%,rgba(62,98,74,0.45),transparent_70%)]" />
+            <a href="/" className="flex items-center gap-3">
+              <img src={IMG + 'logo-nhung-viet.png'} alt="" className="h-11 w-11 rounded-xl bg-white object-contain p-0.5" />
+              <span className="font-display text-lg font-bold tracking-wide text-gold-300">NHUNG VIỆT</span>
+            </a>
+            <div className="mt-8 flex items-end gap-6">
+              <div className="relative w-40 shrink-0">
+                <div className="aspect-[3/4] overflow-hidden rounded-t-full border-2 border-gold-400/60 bg-cream p-3">
+                  <img src={IMG + 'hop-6-lo.jpg'} alt="Hộp Nhung nai Mật ong 6 lọ" className="h-full w-full rounded-t-full object-cover" />
+                </div>
+              </div>
+              <div className="min-w-0 pb-2">
+                <span className="kicker text-gold-300">Tài khoản {BRAND.name}</span>
+                <h2 className="mt-2 font-display text-[26px] leading-tight font-bold">{mode === 'login' ? 'Chào mừng anh/chị quay lại' : 'Trở thành khách hàng thân thiết'}</h2>
+              </div>
+            </div>
+            <ul className="mt-9 grid gap-3">
+              {perks.map((p) => (
+                <li key={p.title} className="flex gap-3 rounded-2xl bg-white/[0.06] p-3.5 ring-1 ring-white/10">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-400/15 text-gold-300"><Icon name={p.icon} size={19} /></span>
+                  <span className="text-sm"><b className="block text-white">{p.title}</b><span className="text-white/65">{p.text}</span></span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-auto pt-8 text-[13px] text-white/55">Không có tài khoản vẫn đặt hàng được, chỉ cần số điện thoại.</p>
+          </aside>
+
+          {/* Cột biểu mẫu */}
+          <div className="p-6 sm:p-10">
+            <div role="tablist" aria-label="Tài khoản" className="grid grid-cols-2 rounded-2xl bg-cream p-1">
+              {([['login', 'Đăng nhập', '/dang-nhap'], ['signup', 'Đăng ký', '/dang-ky']] as const).map(([k, label, href]) => (
+                <a key={k} href={href + q} role="tab" aria-selected={mode === k}
+                  className={cx('rounded-xl py-2.5 text-center text-[15px] font-bold transition', mode === k ? 'bg-white text-brand-800 shadow-card' : 'text-stone-500 hover:text-brand-800')}>
+                  {label}
+                </a>
+              ))}
+            </div>
+            <h1 className="mt-7 font-display text-[28px] font-bold text-brand-800">{mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</h1>
+            <p className="mt-1 text-[15px] text-stone-500">{mode === 'login' ? 'Dùng email và mật khẩu đã đăng ký.' : 'Miễn phí, chỉ mất chưa đến 1 phút.'}</p>
+            <div className="mt-6">{children}</div>
+            {fromCheckout ? (
+              <a href="/thanh-toan" className="mt-6 flex items-center gap-3 rounded-2xl border border-dashed border-gold-400 bg-gold-50 px-4 py-3 text-sm text-brand-900 transition hover:bg-gold-100">
+                <Icon name="shopping-bag" size={18} className="shrink-0 text-gold-700" />
+                <span className="flex-1"><b>Đặt hàng không cần tài khoản</b> — quay lại thanh toán</span>
+                <Icon name="arrow-right" size={16} />
+              </a>
+            ) : null}
+            <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-stone-400"><Icon name="lock" size={13} /> Thông tin được mã hoá và bảo mật.</p>
           </div>
-          <ul className="grid gap-4">
-            {perks.map((p) => (
-              <li key={p.text} className="flex items-center gap-3 text-[15px] text-white/90">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-gold-300"><Icon name={p.icon} size={19} /></span>
-                {p.text}
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm text-white/60">Không có tài khoản vẫn đặt hàng được — chỉ cần số điện thoại.</p>
-        </aside>
-        <div className="p-6 sm:p-10">
-          <h1 className="font-display text-[28px] font-bold text-brand-800">{title}</h1>
-          <p className="mt-1.5 text-[15px] text-stone-500">{sub}</p>
-          <div className="mt-7">{children}</div>
         </div>
-      </div>
-    </Container>
+      </Container>
+    </section>
   );
 }
 
-function Field({ label, children, hint }: { label: string; children: any; hint?: string }) {
+function Field({ label, children, hint, error, aside }: { label: string; children: any; hint?: string; error?: string; aside?: any }) {
   return (
     <label className="grid content-start gap-1.5">
-      <span className="field-label">{label}</span>
+      <span className="flex items-center justify-between gap-2"><span className="field-label">{label}</span>{aside || null}</span>
       {children}
-      {hint ? <small className="text-xs text-stone-500">{hint}</small> : null}
+      {error ? <small className="flex items-center gap-1 text-xs font-medium text-wine-600"><Icon name="circle-alert" size={13} /> {error}</small>
+        : hint ? <small className="text-xs text-stone-500">{hint}</small> : null}
     </label>
   );
 }
 
-function PasswordInput({ value, onChange, autoComplete, placeholder }: { value: string; onChange: (e: any) => void; autoComplete: string; placeholder?: string }) {
+function PasswordInput({ value, onChange, autoComplete, placeholder, invalid }: { value: string; onChange: (e: any) => void; autoComplete: string; placeholder?: string; invalid?: boolean }) {
   const [show, setShow] = React.useState(false);
+  const [caps, setCaps] = React.useState(false);
+  const onKey = (e: any) => setCaps(!!(e.getModifierState && e.getModifierState('CapsLock')));
   return (
-    <div className="relative">
-      <input className="field-input pr-12" type={show ? 'text' : 'password'} value={value} onChange={onChange} autoComplete={autoComplete} placeholder={placeholder} />
-      <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} className="absolute inset-y-0 right-0 grid w-12 place-items-center text-stone-400 hover:text-brand-800">
-        <Icon name={show ? 'eye-off' : 'eye'} size={18} />
-      </button>
+    <div>
+      <div className="relative">
+        <input className={cx('field-input pr-12', invalid && '!border-wine-400')} type={show ? 'text' : 'password'} value={value} onChange={onChange} onKeyUp={onKey} onKeyDown={onKey} autoComplete={autoComplete} placeholder={placeholder} aria-invalid={invalid || undefined} />
+        <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} className="absolute inset-y-0 right-0 grid w-12 place-items-center text-stone-400 hover:text-brand-800">
+          <Icon name={show ? 'eye-off' : 'eye'} size={18} />
+        </button>
+      </div>
+      {caps ? <small className="mt-1 flex items-center gap-1 text-xs font-medium text-gold-700"><Icon name="arrow-big-up" size={13} /> Đang bật Caps Lock</small> : null}
+    </div>
+  );
+}
+
+function passwordScore(pw: string): number {
+  if (!pw) return 0;
+  let s = 0;
+  if (pw.length >= 8) s++;
+  if (pw.length >= 12) s++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++;
+  if (/\d/.test(pw)) s++;
+  if (/[^A-Za-z0-9]/.test(pw)) s++;
+  return pw.length < 8 ? 1 : Math.min(4, Math.max(1, s - 1));
+}
+const STRENGTH = [
+  { label: '', bar: 'bg-line' },
+  { label: 'Yếu', bar: 'bg-wine-500' },
+  { label: 'Trung bình', bar: 'bg-gold-500' },
+  { label: 'Khá', bar: 'bg-moss-500' },
+  { label: 'Mạnh', bar: 'bg-moss-700' },
+];
+
+function StrengthMeter({ value }: { value: string }) {
+  if (!value) return null;
+  const score = passwordScore(value);
+  return (
+    <div className="mt-1.5 flex items-center gap-2" aria-live="polite">
+      <div className="flex flex-1 gap-1">{[1, 2, 3, 4].map((i) => <span key={i} className={cx('h-1.5 flex-1 rounded-full transition', i <= score ? STRENGTH[score].bar : 'bg-line')} />)}</div>
+      <small className="w-20 text-right text-xs font-semibold text-stone-500">{STRENGTH[score].label}</small>
     </div>
   );
 }
@@ -99,12 +167,15 @@ function FormError({ text }: { text: string }) {
   );
 }
 
+const invalidCls = (bad?: string) => cx('field-input', bad && '!border-wine-400');
+
 // ------------------------------------------------------------------ /dang-nhap
 export function LoginPage({ query }: PageProps) {
   const session = useSession();
   const next = safeNext(query.next);
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
+  const [errs, setErrs] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   React.useEffect(() => setSeo({ title: 'Đăng nhập | Nhung Việt', noindex: true }), []);
@@ -113,8 +184,11 @@ export function LoginPage({ query }: PageProps) {
   const submit = async (e: any) => {
     e.preventDefault();
     setError('');
-    if (!EMAIL_RE.test(email.trim())) return setError('Vui lòng nhập email hợp lệ.');
-    if (!password) return setError('Vui lòng nhập mật khẩu.');
+    const v: Record<string, string> = {};
+    if (!EMAIL_RE.test(email.trim())) v.email = 'Vui lòng nhập email hợp lệ.';
+    if (!password) v.password = 'Vui lòng nhập mật khẩu.';
+    setErrs(v);
+    if (Object.keys(v).length) return;
     setBusy(true);
     try {
       await login(email.trim().toLowerCase(), password);
@@ -125,23 +199,19 @@ export function LoginPage({ query }: PageProps) {
   };
 
   return (
-    <AuthShell title="Đăng nhập" sub="Chào mừng anh/chị quay lại Nhung Việt.">
+    <AuthShell mode="login" next={next}>
       <form onSubmit={submit} noValidate className="grid gap-4">
-        <Field label="Email">
-          <input className="field-input" type="email" autoComplete="email" value={email} onChange={(e: any) => setEmail(e.target.value)} placeholder="ten@email.com" />
+        <Field label="Email" error={errs.email}>
+          <input className={invalidCls(errs.email)} type="email" autoComplete="email" value={email} onChange={(e: any) => setEmail(e.target.value)} placeholder="ten@email.com" autoFocus />
         </Field>
-        <Field label="Mật khẩu">
-          <PasswordInput value={password} onChange={(e: any) => setPassword(e.target.value)} autoComplete="current-password" />
+        <Field label="Mật khẩu" error={errs.password} aside={<a href={HOTLINE_HREF} className="text-xs font-semibold text-brand-800 hover:text-gold-700">Quên mật khẩu?</a>}>
+          <PasswordInput value={password} onChange={(e: any) => setPassword(e.target.value)} autoComplete="current-password" invalid={!!errs.password} />
         </Field>
         <FormError text={error} />
-        <button type="submit" disabled={busy} className="btn btn-primary btn-lg mt-1 w-full">{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
-        <p className="text-center text-sm text-stone-500">
-          Quên mật khẩu? Gọi <a href={HOTLINE_HREF} className="font-semibold text-brand-800">{BRAND.hotline}</a> để được hỗ trợ.
+        <button type="submit" disabled={busy} className="btn btn-primary btn-lg mt-1 w-full">{busy ? 'Đang đăng nhập…' : <>Đăng nhập <Icon name="arrow-right" size={17} /></>}</button>
+        <p className="text-center text-[13px] text-stone-500">
+          Quên mật khẩu? Gọi <a href={HOTLINE_HREF} className="font-semibold text-brand-800">{BRAND.hotline}</a> để được cấp lại.
         </p>
-        <div className="mt-2 border-t border-line pt-5 text-center text-[15px]">
-          Chưa có tài khoản?{' '}
-          <a href={'/dang-ky' + (query.next ? '?next=' + encodeURIComponent(next) : '')} className="font-bold text-brand-800 hover:text-gold-600">Đăng ký miễn phí</a>
-        </div>
       </form>
     </AuthShell>
   );
@@ -152,23 +222,31 @@ export function SignupPage({ query }: PageProps) {
   const session = useSession();
   const next = safeNext(query.next);
   const [form, setForm] = React.useState({ name: '', email: '', phone: '', password: '', confirm: '' });
+  const [errs, setErrs] = React.useState<Record<string, string>>({});
   const [agree, setAgree] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   React.useEffect(() => setSeo({ title: 'Đăng ký tài khoản | Nhung Việt', noindex: true }), []);
   React.useEffect(() => { if (session.user) navigate(next, { replace: true }); }, [session.user]);
-  const set = (key: keyof typeof form) => (e: any) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const set = (key: keyof typeof form) => (e: any) => {
+    const value = e.target.value;
+    setForm((f) => ({ ...f, [key]: value }));
+    if (errs[key]) setErrs((x) => ({ ...x, [key]: '' }));
+  };
 
   const submit = async (e: any) => {
     e.preventDefault();
     setError('');
     const phone = form.phone.replace(/[\s.()-]/g, '');
-    if (form.name.trim().length < 2) return setError('Vui lòng nhập họ tên.');
-    if (!EMAIL_RE.test(form.email.trim())) return setError('Vui lòng nhập email hợp lệ.');
-    if (phone && !PHONE_RE.test(phone)) return setError('Số điện thoại chưa đúng (VD: 0938 133 830).');
-    if (form.password.length < 8) return setError('Mật khẩu cần tối thiểu 8 ký tự.');
-    if (form.password !== form.confirm) return setError('Mật khẩu nhập lại không khớp.');
-    if (!agree) return setError('Vui lòng đồng ý với chính sách bảo mật.');
+    const v: Record<string, string> = {};
+    if (form.name.trim().length < 2) v.name = 'Vui lòng nhập họ tên.';
+    if (!EMAIL_RE.test(form.email.trim())) v.email = 'Vui lòng nhập email hợp lệ.';
+    if (phone && !PHONE_RE.test(phone)) v.phone = 'Số điện thoại chưa đúng (VD: 0938 133 830).';
+    if (form.password.length < 8) v.password = 'Mật khẩu cần tối thiểu 8 ký tự.';
+    if (form.confirm !== form.password) v.confirm = 'Mật khẩu nhập lại không khớp.';
+    if (!agree) v.agree = 'Vui lòng đồng ý với chính sách bảo mật.';
+    setErrs(v);
+    if (Object.keys(v).length) return;
     setBusy(true);
     try {
       await signup({ name: form.name.trim(), email: form.email.trim().toLowerCase(), phone, password: form.password });
@@ -178,28 +256,32 @@ export function SignupPage({ query }: PageProps) {
     }
   };
 
+  const match = form.confirm && form.confirm === form.password;
   return (
-    <AuthShell title="Tạo tài khoản" sub="Miễn phí, chỉ mất chưa đến 1 phút.">
+    <AuthShell mode="signup" next={next}>
       <form onSubmit={submit} noValidate className="grid gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Họ và tên *"><input className="field-input" autoComplete="name" value={form.name} onChange={set('name')} placeholder="Nguyễn Văn A" /></Field>
-          <Field label="Số điện thoại"><input className="field-input" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} placeholder="0938 133 830" /></Field>
+          <Field label="Họ và tên *" error={errs.name}><input className={invalidCls(errs.name)} autoComplete="name" value={form.name} onChange={set('name')} placeholder="Nguyễn Văn A" /></Field>
+          <Field label="Số điện thoại" error={errs.phone} hint="Để điền sẵn khi đặt hàng."><input className={invalidCls(errs.phone)} type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} placeholder="0938 133 830" /></Field>
         </div>
-        <Field label="Email *" hint="Dùng để đăng nhập."><input className="field-input" type="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder="ten@email.com" /></Field>
+        <Field label="Email *" error={errs.email} hint="Dùng để đăng nhập."><input className={invalidCls(errs.email)} type="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder="ten@email.com" /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Mật khẩu *" hint="Tối thiểu 8 ký tự."><PasswordInput value={form.password} onChange={set('password')} autoComplete="new-password" /></Field>
-          <Field label="Nhập lại mật khẩu *"><PasswordInput value={form.confirm} onChange={set('confirm')} autoComplete="new-password" /></Field>
+          <Field label="Mật khẩu *" error={errs.password}>
+            <PasswordInput value={form.password} onChange={set('password')} autoComplete="new-password" placeholder="Tối thiểu 8 ký tự" invalid={!!errs.password} />
+            <StrengthMeter value={form.password} />
+          </Field>
+          <Field label="Nhập lại mật khẩu *" error={errs.confirm}>
+            <PasswordInput value={form.confirm} onChange={set('confirm')} autoComplete="new-password" invalid={!!errs.confirm} />
+            {match ? <small className="mt-1 flex items-center gap-1 text-xs font-semibold text-moss-700"><Icon name="check" size={13} /> Mật khẩu khớp</small> : null}
+          </Field>
         </div>
         <label className="flex items-start gap-2.5 text-sm text-stone-600">
-          <input type="checkbox" checked={agree} onChange={(e: any) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#6b1d1a]" />
+          <input type="checkbox" checked={agree} onChange={(e: any) => { setAgree(e.target.checked); setErrs((x) => ({ ...x, agree: '' })); }} className="mt-0.5 h-4 w-4 accent-[#6b1d1a]" />
           <span>Tôi đồng ý với <a href="/chinh-sach-bao-mat" className="font-semibold text-brand-800 underline">chính sách bảo mật</a> của Nhung Việt.</span>
         </label>
+        {errs.agree ? <small className="-mt-2 text-xs font-medium text-wine-600">{errs.agree}</small> : null}
         <FormError text={error} />
-        <button type="submit" disabled={busy} className="btn btn-primary btn-lg mt-1 w-full">{busy ? 'Đang tạo tài khoản…' : 'Đăng ký'}</button>
-        <div className="mt-2 border-t border-line pt-5 text-center text-[15px]">
-          Đã có tài khoản?{' '}
-          <a href={'/dang-nhap' + (query.next ? '?next=' + encodeURIComponent(next) : '')} className="font-bold text-brand-800 hover:text-gold-600">Đăng nhập</a>
-        </div>
+        <button type="submit" disabled={busy} className="btn btn-primary btn-lg mt-1 w-full">{busy ? 'Đang tạo tài khoản…' : <>Tạo tài khoản <Icon name="arrow-right" size={17} /></>}</button>
       </form>
     </AuthShell>
   );
