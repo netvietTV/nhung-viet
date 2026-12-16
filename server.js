@@ -14,6 +14,19 @@ import { handleSeo, isSeoPath } from './server/seo.js';
 // Không có giỏ hàng, đơn hàng, tài khoản khách. /api/auth chỉ phục vụ đăng nhập khu quản trị.
 const ROUTES = [webhookRoutes, authRoutes, accountRoutes, catalogRoutes, postRoutes, leadRoutes, shopRoutes, mediaRoutes, adminRoutes];
 
+// Dữ liệu công khai (giống nhau với mọi khách): cho CDN của Vercel giữ 60 giây và phục vụ bản cũ tối đa 10 phút
+// trong lúc tự làm mới ngầm. Khách ở Việt Nam nhận dữ liệu từ máy chủ CDN gần nhất, không phải chờ server/database.
+// Admin sửa sản phẩm / banner / bài viết → trang công khai cập nhật sau khoảng 1 phút.
+const PUBLIC_GET = new Set(['home', 'categories', 'products', 'posts', 'shop']);
+function withPublicCache(request, segments, response) {
+  if (request.method !== 'GET' || response.status !== 200 || !PUBLIC_GET.has(segments[0])) return response;
+  if (segments[0] === 'shop' && segments[1] !== 'config') return response;
+  if (response.headers.has('Cache-Control')) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
+  return new Response(response.body, { status: response.status, headers });
+}
+
 function notFound() {
   return new Response(JSON.stringify({ error: 'Không tìm thấy API' }), {
     status: 404,
@@ -58,7 +71,7 @@ export async function handle(request, env) {
   try {
     for (const route of ROUTES) {
       const response = await route(request, env, segments, url);
-      if (response) return response;
+      if (response) return withPublicCache(request, segments, response);
     }
     return notFound();
   } catch (error) {

@@ -5,7 +5,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "regions": [
-    "hnd1"
+    "arn1"
   ],
   "rewrites": [
     {
