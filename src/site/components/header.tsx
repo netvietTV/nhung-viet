@@ -58,12 +58,43 @@ function useDismiss(open: boolean, close: () => void, ref: { current: HTMLElemen
   }, [open]);
 }
 
+/** Từ khoá gợi ý chạy trong ô tìm kiếm (hiệu ứng gõ chữ). */
+const SEARCH_HINTS = ['Nhung nai mật ong', 'Hộp quà 6 lọ', 'Đông trùng hạ thảo', 'Quà biếu Tết', 'Mật ong Safari', 'Nhung nai tươi', 'Phấn hoa mật ong'];
+
+/** Trả về từ khoá đang gõ dở + từ khoá đầy đủ hiện tại. Dừng khi `paused` (ô đang được dùng). */
+function useTypingHint(words: string[], paused: boolean) {
+  const [state, setState] = React.useState({ i: 0, n: 0, del: false });
+  React.useEffect(() => {
+    if (paused) return undefined;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const word = words[state.i];
+    let delay = state.del ? 35 : 85;
+    if (reduce) delay = 2600;
+    else if (!state.del && state.n === word.length) delay = 1600;
+    else if (state.del && state.n === 0) delay = 300;
+    const t = setTimeout(() => {
+      setState((st) => {
+        const w = words[st.i];
+        if (reduce) return { i: (st.i + 1) % words.length, n: words[(st.i + 1) % words.length].length, del: false };
+        if (!st.del && st.n < w.length) return { ...st, n: st.n + 1 };
+        if (!st.del) return { ...st, del: true };
+        if (st.n > 0) return { ...st, n: st.n - 1 };
+        return { i: (st.i + 1) % words.length, n: 0, del: false };
+      });
+    }, delay);
+    return () => clearTimeout(t);
+  }, [state, paused]);
+  return { text: words[state.i].slice(0, state.n), word: words[state.i] };
+}
+
 function SearchBox({ onDone }: { onDone?: () => void }) {
   const [term, setTerm] = React.useState('');
   const [items, setItems] = React.useState<Product[] | null>(null);
   const [open, setOpen] = React.useState(false);
   const wrap = React.useRef<HTMLDivElement | null>(null);
   useDismiss(open, () => setOpen(false), wrap);
+  const [focused, setFocused] = React.useState(false);
+  const hint = useTypingHint(SEARCH_HINTS, focused || term.length > 0);
 
   React.useEffect(() => {
     const query = term.trim();
@@ -99,16 +130,18 @@ function SearchBox({ onDone }: { onDone?: () => void }) {
         className="flex rounded-xl bg-white p-1 shadow-[0_3px_10px_rgba(0,0,0,0.12)]"
         onSubmit={(event: any) => {
           event.preventDefault();
-          const query = term.trim();
-          go(query ? '/tim-kiem?q=' + encodeURIComponent(query) : '/san-pham');
+          // Ô trống: tìm theo từ khoá gợi ý đang hiện.
+          const query = term.trim() || hint.word;
+          go('/tim-kiem?q=' + encodeURIComponent(query));
         }}
       >
         <input
           type="search"
           value={term}
           onChange={(event: any) => setTerm(event.target.value)}
-          onFocus={() => items && items.length && setOpen(true)}
-          placeholder="Tìm nhung nai, mật ong, hộp quà…"
+          onFocus={() => { setFocused(true); if (items && items.length) setOpen(true); }}
+          onBlur={() => setFocused(false)}
+          placeholder={focused ? 'Thử tìm: ' + hint.word + ' (Enter)' : 'Thử tìm: ' + hint.text + '▏'}
           aria-label="Tìm kiếm sản phẩm"
           className="min-w-0 flex-1 bg-transparent px-3 text-[14.5px] text-ink outline-none placeholder:text-stone-400"
         />
