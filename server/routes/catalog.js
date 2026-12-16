@@ -89,9 +89,9 @@ async function handleHome(env) {
 }
 
 // Bảng bỏ dấu tiếng Việt (chữ thường) — dùng chung cho SQL translate() và cho từ khóa khách gõ.
-const VI_FROM = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
-const VI_TO = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
-function foldVi(text) {
+export const VI_FROM = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
+export const VI_TO = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+export function foldVi(text) {
   let out = '';
   for (const ch of String(text).toLowerCase().normalize('NFC')) {
     const at = VI_FROM.indexOf(ch);

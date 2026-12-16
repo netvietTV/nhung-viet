@@ -8,6 +8,7 @@
 
 import { json, bad, cleanText, clampInt } from '../lib/http.js';
 import { readingMinutes, sanitizeHtml, summaryOf, withHeadingIds } from '../lib/html.js';
+import { VI_FROM, VI_TO, foldVi } from './catalog.js';
 
 export const PUBLIC_POST = "status = 'published' AND publish_at IS NOT NULL AND publish_at <= ?";
 
@@ -37,7 +38,7 @@ export function mapPostCard(row, categories) {
     publishedAt: Number(row.publish_at) || null,
     updatedAt: Number(row.updated_at) || null,
     readingMinutes: readingMinutes(row.body),
-    authorName: row.author_name || 'Việt Cam',
+    authorName: row.author_name || 'Nhung Việt',
   };
 }
 
@@ -57,7 +58,13 @@ export async function listPublicPosts(env, { page = 1, pageSize = 9, category = 
   if (category) { where.push('category = ?'); binds.push(category); }
   // tags lưu dạng JSON ["gạo st25", …] → so khớp chuỗi có ngoặc kép để không dính tag dài hơn
   if (tag) { where.push('LOWER(tags) LIKE ?'); binds.push('%' + JSON.stringify(tag.toLowerCase()).replace(/[%_]/g, '') + '%'); }
-  if (q) { where.push('(title ILIKE ? OR excerpt ILIKE ?)'); binds.push('%' + q + '%', '%' + q + '%'); }
+  if (q) {
+    // Không phân biệt dấu: "trang trai" khớp "Trang trại" (giống tìm sản phẩm).
+    const fold = (col) => `translate(lower(COALESCE(${col}, '')), ?, ?)`;
+    const pattern = '%' + foldVi(q) + '%';
+    where.push('(' + fold('title') + ' LIKE ? OR ' + fold('excerpt') + ' LIKE ?)');
+    binds.push(VI_FROM, VI_TO, pattern, VI_FROM, VI_TO, pattern);
+  }
   const whereSql = where.join(' AND ');
   const offset = (page - 1) * pageSize;
   const [rows, total, categories] = await Promise.all([

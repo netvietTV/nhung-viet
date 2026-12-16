@@ -1147,6 +1147,47 @@ Sản xuất bởi: Công ty Cổ phần Tam Nông', 0, 1, 7, ${SEED_AT})
       UPDATE leads SET user_id = u.id FROM app_users u
       WHERE leads.user_id IS NULL AND leads.email IS NOT NULL AND lower(leads.email) = lower(u.email);`,
   },
+  {
+    // Bài viết mẫu (chỉ dùng nội dung slide TAMNONG_Showcase_2026 + bao bì). Chỉ nạp khi chưa có bài nào; sửa/xoá ở /admin.
+    id: 105,
+    sql: `INSERT INTO posts (id, slug, title, excerpt, body, cover, cover_alt, category, tags, status, publish_at, author_name, created_at, updated_at)
+      SELECT * FROM (VALUES
+      ('nv-post-1','nhung-nai-mat-ong-dong-trung-ha-thao-thanh-phan-va-cach-dung','Nhung nai Mật ong Đông trùng hạ thảo: thành phần và cách dùng','Mỗi lọ 30 ml gồm mật ong 90%, nhung nai 5% và đông trùng hạ thảo 5%. Hướng dẫn liều dùng, đối tượng không nên dùng và cách bảo quản theo bao bì.','<p>Nhung nai Mật ong Đông trùng hạ thảo là sản phẩm chủ lực của thương hiệu Nhung Việt do Công ty Cổ phần Tam Nông phát triển. Bài viết tổng hợp thông tin in trên bao bì để anh/chị dùng sản phẩm đúng cách.</p>
+<h2>Thành phần trong mỗi lọ</h2>
+<ul><li><strong>Mật ong (90%)</strong>: thành phần nền tạo vị ngọt tự nhiên, giúp kết hợp các nguyên liệu, chất bảo quản tự nhiên tốt nhất.</li>
+<li><strong>Nhung nai (5%)</strong>: nguyên liệu giàu protein, collagen, acid amin và một số khoáng chất.</li>
+<li><strong>Đông trùng hạ thảo (5%)</strong>: chứa các hợp chất được quan tâm nghiên cứu như polysaccharide và adenosine.</li></ul>
+<h2>Cách dùng và liều dùng</h2>
+<p>Sử dụng trực tiếp hoặc pha với trà, nước ấm, cháo, soup…</p>
+<ul><li>Người lớn: 0,5–1 lọ/ngày.</li><li>Trẻ em trên 5 tuổi: không quá 0,5 lọ/ngày.</li></ul>
+<h2>Ai không nên dùng?</h2>
+<p>Không dùng cho phụ nữ có thai hoặc đang cho con bú, người đang bị tiêu chảy, người huyết áp cao.</p>
+<h2>Bảo quản và hạn dùng</h2>
+<p>Bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp. Hạn sử dụng 24 tháng kể từ ngày sản xuất (in trên nắp hũ và bao bì).</p>
+<p><em>Sản phẩm này không phải là thuốc, không có tác dụng thay thế thuốc chữa bệnh.</em></p>','/images/nv/cach-dung.jpg','Nhung nai Mật ong Đông trùng hạ thảo: thành phần và cách dùng','kien-thuc','["nhung nai", "mật ong", "đông trùng hạ thảo", "cách dùng"]','published',EXTRACT(EPOCH FROM now())::bigint-172800,'Nhung Việt',EXTRACT(EPOCH FROM now())::bigint,EXTRACT(EPOCH FROM now())::bigint),
+      ('nv-post-2','trang-trai-nai-200-ha-tai-dak-lak','Trang trại nai 200 ha tại cao nguyên Đắk Lắk','Tam Nông chủ động nền tảng nguyên liệu với trang trại 200 ha, nơi đàn nai được nuôi theo phương pháp bán hoang dã.','<p>Để chủ động nguồn nhung nai cho thương hiệu Nhung Việt, Công ty Cổ phần Tam Nông phát triển trang trại riêng tại vùng cao nguyên Đắk Lắk.</p>
+<h2>Quy mô 200 ha</h2>
+<p>Trang trại rộng lớn với quy mô 200 ha, có điều kiện thổ nhưỡng, khí hậu và phương pháp chăn nuôi phù hợp cho sự phát triển của đàn nai.</p>
+<h2>Nuôi bán hoang dã</h2>
+<p>Đàn nai được nuôi theo phương pháp bán hoang dã. Đây là mắt xích đầu tiên trong hành trình từ trang trại đến lọ thành phẩm.</p>
+<h2>Chủ động nền tảng nguyên liệu</h2>
+<p>Với phương châm “Chủ động nền tảng nguyên liệu – phát triển giá trị từ trang trại”, Tam Nông kiểm soát nguồn nhung trước khi đưa vào 13 công đoạn sản xuất.</p>','/images/nv/trang-trai-dong-co.jpg','Trang trại nai 200 ha tại cao nguyên Đắk Lắk','tin-nhung-viet','["trang trại", "Đắk Lắk", "nhung nai"]','published',EXTRACT(EPOCH FROM now())::bigint-518400,'Nhung Việt',EXTRACT(EPOCH FROM now())::bigint,EXTRACT(EPOCH FROM now())::bigint),
+      ('nv-post-3','quy-trinh-13-cong-doan-san-xuat-nhung-viet','13 công đoạn làm nên một lọ Nhung Việt','Từ tuyển chọn nhung nai, chế biến, chiết rót mật ong đến thanh trùng, chiếu xạ và bảo ôn 15 ngày trước khi xuất xưởng.','<p>Mỗi lọ Nhung nai Mật ong Đông trùng hạ thảo đi qua 13 công đoạn, chia thành 4 giai đoạn.</p>
+<h2>1. Nguyên liệu</h2><p>Nguyên liệu; lựa chọn, cắt lát.</p>
+<h2>2. Chế biến &amp; chiết rót</h2><p>Chế biến sơ bộ bằng cơ học; chế biến bằng nhiệt; định lượng vào bao bì; chiết rót mật ong.</p>
+<h2>3. Tiệt trùng &amp; bảo ôn</h2><p>Thanh trùng; chiếu xạ; làm nguội, hạ áp suất; bảo ôn 15 ngày.</p>
+<h2>4. Hoàn thiện</h2><p>Đóng date; đóng gói; thành phẩm — hộp quà 3, 6 và 10 lọ.</p>','/images/nv/nhung-nai-tuoi.jpg','13 công đoạn làm nên một lọ Nhung Việt','kien-thuc','["quy trình", "sản xuất"]','published',EXTRACT(EPOCH FROM now())::bigint-864000,'Nhung Việt',EXTRACT(EPOCH FROM now())::bigint,EXTRACT(EPOCH FROM now())::bigint),
+      ('nv-post-4','ho-so-chat-luong-nhung-nai-mat-ong','Hồ sơ chất lượng: HACCP CODEX 2023, kết quả thử nghiệm và bản tự công bố','Nhung nai Mật ong Đông trùng hạ thảo có đầy đủ giấy chứng nhận, kết quả thử nghiệm của VietLabs và bản tự công bố ngày 25/09/2026.','<p>Tam Nông công khai hồ sơ sản phẩm để khách hàng và đối tác tham khảo.</p>
+<h2>Giấy chứng nhận</h2><p>Giấy chứng nhận đăng ký doanh nghiệp, đăng ký địa điểm kinh doanh xưởng sản xuất và chứng nhận HACCP CODEX 2023 của Công ty Cổ phần Tam Nông.</p>
+<h2>Kết quả thử nghiệm</h2><p>Báo cáo kết quả thử nghiệm sản phẩm do phòng thí nghiệm VietLabs thực hiện.</p>
+<h2>Bản tự công bố</h2><p>Bản tự công bố sản phẩm Nhung nai Mật ong Đông trùng hạ thảo — công bố ngày 25/09/2026.</p>
+<p>Xem toàn bộ tài liệu tại trang <a href="/ho-so-san-pham">Hồ sơ sản phẩm</a>.</p>','/images/nv/ho-so-05.jpg','Hồ sơ chất lượng: HACCP CODEX 2023, kết quả thử nghiệm và bản tự công bố','tin-nhung-viet','["hồ sơ", "HACCP", "chất lượng"]','published',EXTRACT(EPOCH FROM now())::bigint-1209600,'Nhung Việt',EXTRACT(EPOCH FROM now())::bigint,EXTRACT(EPOCH FROM now())::bigint),
+      ('nv-post-5','tam-nong-hien-dien-tai-he-thong-sieu-thi','Tam Nông hiện diện tại nhiều hệ thống siêu thị toàn quốc','Các mặt hàng thực phẩm của Tam Nông có mặt tại GO!/Big C, MM Mega Market, WinMart, Emart, AEON, Co.op Mart, Lotte Mart, Bách hóa Xanh, Kingfoodmart.','<p>Gần 20 năm hoạt động trong lĩnh vực cung ứng và phát triển sản vật địa phương, các mặt hàng thực phẩm mang hương vị Việt của Tam Nông hiện diện tại nhiều hệ thống siêu thị và kênh bán lẻ trên toàn quốc.</p>
+<h2>Hệ thống bán lẻ</h2><p>GO! / Big C, MM Mega Market, WinMart, Emart, AEON, Co.op Mart, Lotte Mart, Bách hóa Xanh, Kingfoodmart.</p>
+<h2>Khách hàng doanh nghiệp</h2><p>Ajinomoto, Samsung, Pizza 4P''s.</p>
+<h2>Đồng hành cùng đối tác</h2><p>Tam Nông đang tìm kiếm các đối tác phân phối, khách hàng doanh nghiệp và đơn vị có nhu cầu quà tặng cao cấp. Liên hệ qua trang <a href="/lien-he">Liên hệ</a> hoặc đăng ký <a href="/koc">KOC &amp; Cộng tác viên</a>.</p>','/images/nv/banner-nhung-nai.jpg','Tam Nông hiện diện tại nhiều hệ thống siêu thị toàn quốc','tin-nhung-viet','["phân phối", "siêu thị", "đối tác"]','published',EXTRACT(EPOCH FROM now())::bigint-1728000,'Nhung Việt',EXTRACT(EPOCH FROM now())::bigint,EXTRACT(EPOCH FROM now())::bigint)
+      ) AS v WHERE NOT EXISTS (SELECT 1 FROM posts);`,
+  },
 ];
 
 /** Nạp quyền mặc định của MỘT phân hệ mới cho các vai trò hệ thống đã có (không đụng vai trò tự tạo). */
