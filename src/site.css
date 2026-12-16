@@ -121,3 +121,8 @@
   .marquee-track { animation: none; flex-wrap: wrap; justify-content: center; width: 100%; }
   .marquee-track > [aria-hidden='true'] { display: none; }
 }
+
+/* Thanh mua nhanh (trang sản phẩm, điện thoại) đang hiện → đẩy nút Zalo/Gọi lên trên. */
+@media (max-width: 1023px) {
+  body[data-buybar] .float-contact { bottom: 5.5rem; }
+}

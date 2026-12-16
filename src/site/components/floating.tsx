@@ -8,7 +8,7 @@ import { cx } from './ui.tsx';
 
 export function ContactDock() {
   return (
-    <div className="fixed right-4 bottom-5 z-[70] flex flex-col items-end gap-3 print:hidden">
+    <div className="float-contact fixed right-4 bottom-5 z-[70] flex flex-col items-end gap-3 transition-[bottom] duration-300 print:hidden">
       {ZALO_HREF ? (
         <a
           href={ZALO_HREF}
