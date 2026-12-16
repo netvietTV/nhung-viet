@@ -6,10 +6,15 @@ import { setSeo } from '../../lib/seo.ts';
 import { CORPORATE_CLIENTS, IMG, KOC, RETAIL_LOGOS } from '../../constants/nv-content.ts';
 import type { PageProps } from '../../types/index.ts';
 import { LeadForm } from '../components/lead-form.tsx';
-import { Container, LogoMarquee, PageHero, SectionHead, cx } from '../components/ui.tsx';
+import { Container, LogoMarquee, SectionHead, cx } from '../components/ui.tsx';
 import { useStore } from '../../hooks/use-store.ts';
 import { getSession, subscribeSession } from '../../features/auth/store.ts';
 import { useKocStatus } from './auth.tsx';
+import { errorMessage } from '../../lib/api.ts';
+import { navigate } from '../../lib/router.ts';
+import { fetchProducts, submitLead } from '../api.ts';
+import type { Product } from '../api.ts';
+import { money } from '../cart.ts';
 
 function FormCard({ title, sub, children }: { title: string; sub?: string; children?: any }) {
   return (
@@ -53,25 +58,287 @@ function ContactCard() {
 }
 
 // ------------------------------------------------------------------ Yêu cầu báo giá
+const QUOTE_EXTRAS = ['In logo / thiệp riêng', 'Xuất hoá đơn VAT', 'Giao nhiều địa chỉ', 'Túi quà, gói quà riêng'];
+const QUOTE_STEPS = [
+  { icon: 'send', title: 'Gửi yêu cầu', text: 'Chọn sản phẩm, số lượng và nhu cầu.' },
+  { icon: 'phone-call', title: 'Tư vấn & báo giá', text: 'Nhung Việt liên hệ trong giờ làm việc.' },
+  { icon: 'package-check', title: 'Xác nhận & giao hàng', text: 'Chốt đơn, đóng gói và giao tận nơi.' },
+];
+const QUOTE_FAQ = [
+  { q: 'Bao lâu thì nhận được báo giá?', a: 'Nhung Việt liên hệ trong giờ làm việc (' + BRAND.workHours + '). Cần gấp, vui lòng gọi hotline.' },
+  { q: 'Đặt số lượng lớn có giá riêng không?', a: 'Có. Báo giá được tính theo sản phẩm và số lượng thực tế của từng yêu cầu.' },
+  { q: 'Có in logo, thiệp cho quà tặng doanh nghiệp?', a: 'Anh/chị chọn mục “In logo / thiệp riêng” trong form, nhân viên sẽ tư vấn chi tiết khi liên hệ.' },
+];
+
+function QuoteSection({ n, title, sub, children }: { n: number; title: string; sub?: string; children: any }) {
+  return (
+    <section className="rounded-3xl border border-line bg-white p-5 shadow-card sm:p-7">
+      <div className="mb-5 flex items-start gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-800 font-display font-bold text-gold-300">{n}</span>
+        <div><h2 className="font-display text-lg font-bold text-brand-800">{title}</h2>{sub ? <p className="text-sm text-stone-500">{sub}</p> : null}</div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function QField({ label, error, required, children, className }: { label: string; error?: string; required?: boolean; children: any; className?: string }) {
+  return (
+    <label className={cx('grid content-start gap-1.5', className)}>
+      <span className="field-label">{label}{required ? <span className="text-wine-600"> *</span> : null}</span>
+      {children}
+      {error ? <small className="flex items-center gap-1 text-xs font-medium text-wine-600"><Icon name="circle-alert" size={13} /> {error}</small> : null}
+    </label>
+  );
+}
+
 export function QuotePage({ query }: PageProps) {
-  const type = ['bao-gia', 'qua-tang', 'koc', 'lien-he'].includes(query.loai) ? query.loai : 'bao-gia';
-  React.useEffect(() => setSeo({ title: 'Yêu cầu báo giá | Nhung Việt', description: 'Gửi yêu cầu báo giá sản phẩm Nhung Việt, đặt quà tặng doanh nghiệp số lượng lớn.' }), []);
+  const initialKind = query.loai === 'qua-tang' ? 'qua-tang' : 'bao-gia';
+  const [kind, setKind] = React.useState(initialKind);
+  const [products, setProducts] = React.useState<Product[] | null>(null);
+  const [picked, setPicked] = React.useState<Record<string, number>>({});
+  const [extras, setExtras] = React.useState<string[]>([]);
+  const [form, setForm] = React.useState({ name: '', phone: '', email: '', company: '', area: '', when: '', note: '', website: '' });
+  const [errs, setErrs] = React.useState<Record<string, string>>({});
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState('');
+  const [done, setDone] = React.useState<null | { lines: string[]; total: number }>(null);
+  const session = useStore(subscribeSession, getSession);
+  const user = session.user as { name?: string; phone?: string; email?: string } | null;
+  const gift = kind === 'qua-tang';
+
+  const redirect = query.loai === 'koc' ? '/koc#dang-ky' : query.loai === 'lien-he' ? '/lien-he' : '';
+  React.useEffect(() => { if (!redirect) setSeo({ title: (gift ? 'Quà tặng doanh nghiệp' : 'Yêu cầu báo giá') + ' | Nhung Việt', description: 'Gửi yêu cầu báo giá sản phẩm Nhung Việt, đặt quà tặng doanh nghiệp số lượng lớn.' }); }, [gift]);
+  React.useEffect(() => { if (redirect) navigate(redirect, { replace: true }); }, []);
+  React.useEffect(() => {
+    fetchProducts({ pageSize: 40 }).then((d) => {
+      setProducts(d.items || []);
+      if (query.sp && (d.items || []).some((p) => p.id === query.sp)) setPicked({ [query.sp]: initialKind === 'qua-tang' ? 20 : 10 });
+    }).catch(() => setProducts([]));
+  }, []);
+  React.useEffect(() => {
+    if (!user) return;
+    setForm((f) => ({ ...f, name: f.name || user.name || '', phone: f.phone || user.phone || '', email: f.email || user.email || '' }));
+  }, [user && user.email]);
+
+  const set = (key: keyof typeof form) => (e: any) => { const v = e.target.value; setForm((f) => ({ ...f, [key]: v })); if (errs[key]) setErrs((x) => ({ ...x, [key]: '' })); };
+  const toggle = (p: Product) => setPicked((m) => { const n = { ...m }; if (n[p.id]) delete n[p.id]; else n[p.id] = gift ? 20 : 10; return n; });
+  const setQtyOf = (id: string, q: number) => setPicked((m) => ({ ...m, [id]: Math.max(1, Math.min(100000, q || 1)) }));
+  const chosen = (products || []).filter((p) => picked[p.id]);
+  const totalQty = chosen.reduce((n, p) => n + picked[p.id], 0);
+  const listTotal = chosen.reduce((n, p) => n + (p.price > 0 ? p.price * picked[p.id] : 0), 0);
+
+  const submit = async (e: any) => {
+    e.preventDefault();
+    setError('');
+    const v: Record<string, string> = {};
+    if (!chosen.length && form.note.trim().length < 5) v.products = 'Chọn ít nhất 1 sản phẩm, hoặc ghi rõ nhu cầu ở ô ghi chú.';
+    if (form.name.trim().length < 2) v.name = 'Vui lòng nhập họ tên.';
+    if (!/^(\+?84|0)\d{8,10}$/.test(form.phone.replace(/[\s.()-]/g, ''))) v.phone = 'Số điện thoại chưa đúng (VD: 0938 133 830).';
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(form.email.trim())) v.email = 'Email chưa đúng.';
+    setErrs(v);
+    if (Object.keys(v).length) {
+      const first = document.querySelector('[data-err="1"]');
+      if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const lines = chosen.map((p) => p.name + ' × ' + picked[p.id]);
+    const message = [
+      lines.length ? 'Sản phẩm:\n' + lines.map((l) => '- ' + l).join('\n') : '',
+      listTotal ? 'Tạm tính theo giá niêm yết: ' + money(listTotal) : '',
+      form.when ? 'Thời gian cần hàng: ' + form.when.split('-').reverse().join('/') : '',
+      extras.length ? 'Yêu cầu thêm: ' + extras.join(', ') : '',
+      form.note.trim() ? 'Ghi chú: ' + form.note.trim() : '',
+    ].filter(Boolean).join('\n');
+    setBusy(true);
+    try {
+      await submitLead({
+        type: kind, name: form.name.trim(), phone: form.phone.trim(), email: form.email.trim(),
+        company: form.company.trim(), area: form.area.trim(),
+        productId: chosen.length ? chosen[0].id : '', quantity: totalQty, message,
+        source: location.pathname + location.search, website: form.website,
+      });
+      setDone({ lines, total: listTotal });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) { setError(errorMessage(err)); }
+    setBusy(false);
+  };
+
   return (
     <>
-      <PageHero kicker="Báo giá" title={type === 'qua-tang' ? 'Quà tặng doanh nghiệp' : 'Yêu cầu báo giá'} sub="Giá sản phẩm đang được cập nhật. Để lại thông tin, Nhung Việt sẽ gửi báo giá theo số lượng và tư vấn hộp quà phù hợp." crumbs={[['Yêu cầu báo giá']]} />
-      <Container className="grid gap-8 py-12 lg:grid-cols-[1fr_380px]">
-        <FormCard title="Thông tin yêu cầu" sub="Các ô có dấu * là bắt buộc.">
-          <LeadForm type={type} choosable productId={query.sp || ''} />
-        </FormCard>
-        <aside className="grid content-start gap-5">
-          <ContactCard />
-          <div className="rounded-3xl border border-line bg-white p-6 shadow-card">
-            <img src={IMG + 'hop-nhung-nai-vang.jpg'} alt="Hộp quà Nhung nai Mật ong" loading="lazy" className="mb-4 aspect-[4/3] w-full rounded-2xl object-cover" />
-            <h3 className="font-bold text-brand-800">Quà tặng cao cấp</h3>
-            <p className="mt-1 text-sm text-stone-600">Hộp 3, 6 và 10 lọ × 30 ml — đã được các doanh nghiệp như {CORPORATE_CLIENTS.join(', ')} lựa chọn.</p>
+      {/* ---------- Đầu trang */}
+      <section className="relative isolate overflow-hidden bg-brand-900 text-white">
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(560px_320px_at_100%_0%,rgba(200,164,106,0.32),transparent_70%)]" />
+        <Container className="grid items-end gap-8 py-10 lg:grid-cols-[1fr_auto] lg:py-12">
+          <div>
+            <nav aria-label="Đường dẫn" className="mb-5 flex items-center gap-1.5 text-[12.5px] text-white/60">
+              <a href="/" className="hover:text-white">Trang chủ</a><Icon name="chevron-right" size={13} /><span className="text-white/90">Yêu cầu báo giá</span>
+            </nav>
+            <span className="kicker text-gold-300">{gift ? 'Quà tặng doanh nghiệp' : 'Báo giá theo số lượng'}</span>
+            <h1 className="mt-2 font-display text-[30px] leading-tight font-bold sm:text-[40px]">{gift ? 'Quà tặng cao cấp cho đối tác & nhân viên' : 'Nhận báo giá riêng cho đơn số lượng lớn'}</h1>
+            <p className="mt-3 max-w-2xl text-[15.5px] text-white/80">Chọn sản phẩm và số lượng, Nhung Việt sẽ liên hệ tư vấn và gửi báo giá trong giờ làm việc ({BRAND.workHours}).</p>
           </div>
-        </aside>
-      </Container>
+          <div role="tablist" aria-label="Loại yêu cầu" className="grid grid-cols-2 gap-1 rounded-2xl bg-white/10 p-1 ring-1 ring-white/15">
+            {([['bao-gia', 'Mua số lượng lớn', 'shopping-bag'], ['qua-tang', 'Quà tặng doanh nghiệp', 'gift']] as const).map(([k, label, ic]) => (
+              <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
+                className={cx('flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition', kind === k ? 'bg-gold-400 text-brand-950' : 'text-white/80 hover:text-white')}>
+                <Icon name={ic} size={16} /> {label}
+              </button>
+            ))}
+          </div>
+        </Container>
+        <div className="h-1 bg-gradient-to-r from-gold-500 via-gold-300 to-gold-500" />
+      </section>
+
+      {done ? (
+        <Container className="py-12">
+          <div className="mx-auto max-w-2xl rounded-3xl border border-line bg-white p-8 text-center shadow-card animate-fade-in" role="status">
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-moss-600 text-white ring-8 ring-moss-50"><Icon name="check" size={32} /></span>
+            <h2 className="mt-5 font-display text-[28px] font-bold text-brand-800">Đã nhận yêu cầu của anh/chị</h2>
+            <p className="mt-2 text-stone-600">Nhung Việt sẽ gọi số <b className="text-ink">{form.phone}</b> để tư vấn và gửi báo giá trong giờ làm việc.</p>
+            {done.lines.length ? (
+              <ul className="mx-auto mt-6 grid max-w-md gap-2 rounded-2xl bg-cream p-4 text-left text-sm">
+                {done.lines.map((l) => <li key={l} className="flex gap-2"><Icon name="package" size={15} className="mt-0.5 shrink-0 text-gold-700" /> {l}</li>)}
+              </ul>
+            ) : null}
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <a href={HOTLINE_HREF} className="btn btn-primary"><Icon name="phone-call" size={16} /> Cần gấp? Gọi {BRAND.hotline}</a>
+              <a href="/san-pham" className="btn btn-outline">Xem sản phẩm</a>
+            </div>
+          </div>
+        </Container>
+      ) : (
+        <Container className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 py-10 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <form onSubmit={submit} noValidate className="grid gap-5">
+            <QuoteSection n={1} title="Chọn sản phẩm & số lượng" sub="Chọn một hoặc nhiều sản phẩm. Số lượng có thể điều chỉnh khi được tư vấn.">
+              <div data-err={errs.products ? '1' : undefined}>
+                {!products ? <p className="text-sm text-stone-500">Đang tải sản phẩm…</p> : null}
+                <ul className="grid items-start gap-3 sm:grid-cols-2">
+                  {(products || []).map((p) => {
+                    const on = !!picked[p.id];
+                    return (
+                      <li key={p.id} className={cx('rounded-2xl border p-3 transition', on ? 'border-brand-800 bg-brand-50/60 ring-1 ring-brand-800' : 'border-line bg-white hover:border-brand-300')}>
+                        <button type="button" onClick={() => toggle(p)} aria-pressed={on} className="flex w-full items-center gap-3 text-left">
+                          <img src={p.thumb || IMG + 'hop-6-lo.jpg'} alt="" className="h-14 w-14 shrink-0 rounded-xl bg-white object-contain ring-1 ring-line" />
+                          <span className="min-w-0 flex-1">
+                            <b className="line-clamp-2 text-[13.5px] leading-snug text-ink">{p.name}</b>
+                            <small className="text-xs text-stone-500">{p.price > 0 ? money(p.price) + ' / sp' : 'Liên hệ báo giá'}</small>
+                          </span>
+                          <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 transition', on ? 'border-brand-800 bg-brand-800 text-white' : 'border-stone-300 bg-white')}>{on ? <Icon name="check" size={14} /> : null}</span>
+                        </button>
+                        {on ? (
+                          <div className="mt-3 flex items-center gap-2 border-t border-brand-100 pt-3 animate-fade-in">
+                            <span className="text-xs font-semibold text-stone-500">Số lượng</span>
+                            <div className="ml-auto flex items-center rounded-xl border border-line bg-white">
+                              <button type="button" aria-label="Giảm" onClick={() => setQtyOf(p.id, picked[p.id] - (picked[p.id] > 10 ? 5 : 1))} className="grid h-9 w-9 place-items-center text-stone-500 hover:text-brand-800"><Icon name="minus" size={15} /></button>
+                              <input aria-label={'Số lượng ' + p.name} type="number" min={1} value={picked[p.id]} onChange={(e: any) => setQtyOf(p.id, parseInt(e.target.value, 10))} className="h-9 w-16 border-x border-line text-center text-sm font-bold outline-none [appearance:textfield]" />
+                              <button type="button" aria-label="Tăng" onClick={() => setQtyOf(p.id, picked[p.id] + (picked[p.id] >= 10 ? 5 : 1))} className="grid h-9 w-9 place-items-center text-stone-500 hover:text-brand-800"><Icon name="plus" size={15} /></button>
+                            </div>
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {errs.products ? <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-wine-600"><Icon name="circle-alert" size={15} /> {errs.products}</p> : null}
+              </div>
+            </QuoteSection>
+
+            <QuoteSection n={2} title={gift ? 'Nhu cầu quà tặng' : 'Nhu cầu của anh/chị'}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <QField label="Thời gian cần hàng"><input type="date" className="field-input" value={form.when} onChange={set('when')} min={new Date().toISOString().slice(0, 10)} /></QField>
+                <QField label="Khu vực giao hàng"><input className="field-input" value={form.area} onChange={set('area')} placeholder="VD: TP. Hồ Chí Minh" /></QField>
+              </div>
+              <p className="field-label mt-5">Yêu cầu thêm</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {QUOTE_EXTRAS.map((x) => {
+                  const on = extras.includes(x);
+                  return (
+                    <button key={x} type="button" aria-pressed={on} onClick={() => setExtras((l) => (on ? l.filter((y) => y !== x) : [...l, x]))}
+                      className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition', on ? 'border-moss-600 bg-moss-50 text-moss-800' : 'border-line bg-white text-stone-600 hover:border-moss-300')}>
+                      <Icon name={on ? 'check' : 'plus'} size={13} /> {x}
+                    </button>
+                  );
+                })}
+              </div>
+              <QField label="Ghi chú" className="mt-5"><textarea className="field-input min-h-[96px] resize-y" value={form.note} onChange={set('note')} placeholder={gift ? 'Dịp tặng quà, nội dung thiệp, ngân sách dự kiến…' : 'Mục đích sử dụng, yêu cầu đóng gói…'} /></QField>
+            </QuoteSection>
+
+            <QuoteSection n={3} title="Thông tin liên hệ" sub="Nhung Việt gọi lại theo số điện thoại này.">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div data-err={errs.name ? '1' : undefined}><QField label="Họ và tên" required error={errs.name}><input className={cx('field-input', errs.name && '!border-wine-400')} value={form.name} onChange={set('name')} autoComplete="name" placeholder="Nguyễn Văn A" /></QField></div>
+                <div data-err={errs.phone ? '1' : undefined}><QField label="Số điện thoại" required error={errs.phone}><input className={cx('field-input', errs.phone && '!border-wine-400')} value={form.phone} onChange={set('phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder="0938 133 830" /></QField></div>
+                <QField label="Email" error={errs.email}><input className={cx('field-input', errs.email && '!border-wine-400')} value={form.email} onChange={set('email')} type="email" autoComplete="email" placeholder="ten@congty.vn" /></QField>
+                <QField label={gift ? 'Tên công ty' : 'Tên công ty / cửa hàng'}><input className="field-input" value={form.company} onChange={set('company')} autoComplete="organization" /></QField>
+              </div>
+              <input type="text" name="website" value={form.website} onChange={set('website')} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+            </QuoteSection>
+
+            {error ? <p className="flex items-center gap-2 rounded-xl border border-wine-100 bg-wine-50 px-4 py-3 text-sm text-wine-700" role="alert"><Icon name="circle-alert" size={16} /> {error}</p> : null}
+            <div className="flex flex-wrap items-center gap-4 lg:hidden">
+              <button type="submit" disabled={busy} className="btn btn-primary btn-lg w-full">{busy ? 'Đang gửi…' : <>Gửi yêu cầu báo giá <Icon name="send" size={17} /></>}</button>
+            </div>
+          </form>
+
+          {/* Tóm tắt */}
+          <aside className="grid gap-4 lg:sticky lg:top-28">
+            <div className="rounded-3xl border border-line bg-white p-6 shadow-card">
+              <h2 className="font-display text-lg font-bold text-brand-800">Tóm tắt yêu cầu</h2>
+              {chosen.length ? (
+                <ul className="mt-4 grid gap-2.5">
+                  {chosen.map((p) => (
+                    <li key={p.id} className="flex items-center gap-3 text-sm">
+                      <img src={p.thumb || IMG + 'hop-6-lo.jpg'} alt="" className="h-10 w-10 shrink-0 rounded-lg bg-cream object-contain" />
+                      <span className="line-clamp-2 min-w-0 flex-1">{p.name}</span>
+                      <b className="whitespace-nowrap text-brand-800">× {picked[p.id]}</b>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-3 rounded-2xl bg-cream px-4 py-5 text-center text-sm text-stone-500">Chưa chọn sản phẩm nào.</p>}
+              <dl className="mt-4 grid gap-2 border-t border-line pt-4 text-sm">
+                <div className="flex justify-between"><dt className="text-stone-500">Tổng số lượng</dt><dd className="font-bold">{totalQty}</dd></div>
+                {listTotal ? <div className="flex justify-between"><dt className="text-stone-500">Theo giá niêm yết</dt><dd className="font-display text-lg font-bold text-wine-600">{money(listTotal)}</dd></div> : null}
+              </dl>
+              {listTotal ? <p className="mt-2 text-xs text-stone-500">Chỉ để tham khảo — báo giá chính thức tính theo số lượng thực tế.</p> : null}
+              <button type="button" disabled={busy} onClick={(e: any) => { const f = document.querySelector('main form') as HTMLFormElement | null; if (f) f.requestSubmit(); }} className="btn btn-primary btn-lg mt-5 hidden w-full lg:flex">{busy ? 'Đang gửi…' : <>Gửi yêu cầu báo giá <Icon name="send" size={17} /></>}</button>
+              <p className="mt-3 text-center text-xs text-stone-400">Thông tin chỉ dùng để liên hệ tư vấn — <a href="/chinh-sach-bao-mat" className="underline">chính sách bảo mật</a>.</p>
+            </div>
+            <ol className="grid gap-3 rounded-3xl bg-brand-800 p-6 text-white">
+              {QUOTE_STEPS.map((st, i) => (
+                <li key={st.title} className="flex gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/10 text-gold-300"><Icon name={st.icon} size={17} /></span>
+                  <span className="text-sm"><b className="block">{i + 1}. {st.title}</b><span className="text-white/70">{st.text}</span></span>
+                </li>
+              ))}
+              <a href={HOTLINE_HREF} className="btn btn-gold mt-2 w-full"><Icon name="phone-call" size={16} /> {BRAND.hotline}</a>
+            </ol>
+          </aside>
+        </Container>
+      )}
+
+      <section className="border-t border-line bg-cream-200/50 py-12">
+        <Container className="grid gap-10 lg:grid-cols-2">
+          <div>
+            <span className="kicker text-gold-700">Đã được tin chọn</span>
+            <h2 className="section-title mt-2">Quà tặng cho doanh nghiệp</h2>
+            <p className="mt-3 text-[15px] text-stone-600">Hộp 3, 6 và 10 lọ × 30 ml — đã được các doanh nghiệp như {CORPORATE_CLIENTS.join(', ')} lựa chọn.</p>
+            <div className="mt-6 grid grid-cols-3 gap-3">
+              {['hop-3-lo.jpg', 'hop-6-lo.jpg', 'hop-10-lo.jpg'].map((img) => <img key={img} src={IMG + img} alt="" loading="lazy" className="aspect-square w-full rounded-2xl bg-white object-cover ring-1 ring-line" />)}
+            </div>
+          </div>
+          <div className="grid content-start gap-3">
+            {QUOTE_FAQ.map((f, i) => (
+              <details key={f.q} open={i === 0} className="group rounded-2xl border border-line bg-white p-5 open:border-gold-300">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-brand-800">
+                  {f.q}
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-cream transition group-open:rotate-45 group-open:bg-gold-400"><Icon name="plus" size={16} /></span>
+                </summary>
+                <p className="mt-3 text-[14.5px] text-stone-600">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </Container>
+      </section>
     </>
   );
 }
