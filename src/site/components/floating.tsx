@@ -8,7 +8,8 @@ import { cx } from './ui.tsx';
 
 export function ContactDock() {
   return (
-    <div className="float-contact fixed right-4 bottom-5 z-[70] flex flex-col items-end gap-3 transition-[bottom] duration-300 print:hidden">
+    <div className="float-contact fixed right-4 bottom-5 z-[70] flex flex-col items-center gap-3 transition-[bottom] duration-300 print:hidden">
+      <BackToTop />
       {ZALO_HREF ? (
         <a
           href={ZALO_HREF}
@@ -31,6 +32,54 @@ export function ContactDock() {
         <Tip>Gọi {BRAND.hotline}</Tip>
       </a>
     </div>
+  );
+}
+
+/** Nút lên đầu trang: hiện khi đã cuộn quá ~1 màn hình; vòng vàng thể hiện phần trang đã đọc. */
+function BackToTop() {
+  const [progress, setProgress] = React.useState(0);
+  const [show, setShow] = React.useState(false);
+  React.useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const y = window.scrollY;
+      setShow(y > Math.min(600, window.innerHeight * 0.8));
+      setProgress(max > 0 ? Math.min(1, y / max) : 0);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); if (frame) cancelAnimationFrame(frame); };
+  }, []);
+  const r = 22;
+  const c = 2 * Math.PI * r;
+  const toTop = () => {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  };
+  return (
+    <button
+      type="button"
+      onClick={toTop}
+      aria-label="Lên đầu trang"
+      tabIndex={show ? 0 : -1}
+      aria-hidden={show ? undefined : true}
+      className={cx(
+        'group relative grid h-12 w-12 place-items-center rounded-full bg-white text-brand-800 shadow-lift ring-1 ring-line transition duration-300 hover:bg-cream',
+        show ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0',
+      )}
+    >
+      <svg viewBox="0 0 48 48" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+        <circle cx="24" cy="24" r={r} fill="none" stroke="currentColor" strokeOpacity="0.08" strokeWidth="2.5" />
+        <circle cx="24" cy="24" r={r} fill="none" stroke="#c8a46a" strokeWidth="2.5" strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={c * (1 - progress)} />
+      </svg>
+      <Icon name="arrow-up" size={20} className="relative transition group-hover:-translate-y-0.5" />
+      <Tip>Lên đầu trang</Tip>
+    </button>
   );
 }
 
