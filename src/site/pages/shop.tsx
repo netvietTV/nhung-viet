@@ -568,91 +568,213 @@ export function CheckoutPage() {
 }
 
 // ------------------------------------------------------------------ /don-hang/:code?sdt=
-const STATUS_FLOW = ['pending', 'confirmed', 'shipping', 'done'];
+const ORDER_STEPS = [
+  { key: 'pending', label: 'Chờ xác nhận', icon: 'clipboard-list', text: 'Nhung Việt đã nhận đơn và sẽ gọi xác nhận.' },
+  { key: 'confirmed', label: 'Đã xác nhận', icon: 'phone-call', text: 'Đơn đã được xác nhận qua điện thoại.' },
+  { key: 'shipping', label: 'Đang giao', icon: 'truck', text: 'Đơn đã được đóng gói và giao cho đơn vị vận chuyển.' },
+  { key: 'done', label: 'Hoàn tất', icon: 'package-check', text: 'Anh/chị đã nhận hàng. Cảm ơn đã tin chọn Nhung Việt!' },
+];
+const fmtDateTime = (sec: number) => new Date(sec * 1000).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+
+function CopyCode({ code, light = false }: { code: string; light?: boolean }) {
+  const [done, setDone] = React.useState(false);
+  return (
+    <button type="button" onClick={() => { void navigator.clipboard?.writeText(code).then(() => { setDone(true); setTimeout(() => setDone(false), 2000); }); }}
+      className={cx('inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition', light ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-cream text-brand-800 hover:bg-cream-200')}>
+      <Icon name={done ? 'check' : 'copy'} size={13} /> {done ? 'Đã sao chép' : 'Sao chép'}
+    </button>
+  );
+}
 
 export function OrderPage({ params, query }: PageProps) {
   const code = params.code || '';
   const phone = query.sdt || '';
-  const { data, error, loading, reload } = useLoad<{ order: Order }>(() => fetchOrder(code, phone), [code, phone]);
+  const { data, error, loading, reload } = useLoad<{ order: Order }>(() => (phone ? fetchOrder(code, phone) : Promise.reject(new Error(''))), [code, phone]);
+  const session = useStore(subscribeSession, getSession);
+  const [busy, setBusy] = React.useState(false);
   React.useEffect(() => setSeo({ title: 'Đơn hàng ' + code + ' | Nhung Việt', noindex: true }), [code]);
 
   if (!phone) return <OrderLookupPage params={{}} query={{ ma: code }} />;
   if (loading && !data) return <Loading />;
-  if (error || !data) return <ErrorState message={error || 'Không tìm thấy đơn hàng.'} onRetry={reload} />;
+  if (error || !data) return <OrderLookupPage params={{}} query={{ ma: code, loi: error ? 'Không tìm thấy đơn hàng với mã và số điện thoại này. Vui lòng kiểm tra lại.' : '' }} />;
   const o = data.order;
   const isNew = query.moi === '1';
-  const stepIndex = STATUS_FLOW.indexOf(o.status);
+  const cancelled = o.status === 'cancelled';
+  const stepIndex = Math.max(0, ORDER_STEPS.findIndex((st) => st.key === o.status));
+  const count = o.items.reduce((n, it) => n + it.qty, 0);
+  const paid = o.paymentStatus === 'paid';
+
+  const buyAgain = async () => {
+    setBusy(true);
+    try {
+      const list = await fetchProducts({ pageSize: 40 });
+      const byId = new Map((list.items || []).map((p) => [p.id, p]));
+      let added = 0;
+      for (const it of o.items) { const p = byId.get(it.productId); if (p && p.price > 0 && addToCart(p, it.qty, true)) added++; }
+      if (added) { toast('Đã thêm ' + added + ' sản phẩm vào giỏ', 'ok'); navigate('/gio-hang'); }
+      else toast('Các sản phẩm trong đơn hiện không còn bán.', 'err');
+    } catch (err) { toast(errorMessage(err), 'err'); }
+    setBusy(false);
+  };
 
   return (
-    <Container className="py-10">
-      {isNew ? <Steps current={2} /> : null}
-      <div className="mx-auto max-w-3xl">
-        {isNew ? (
-          <div className="mb-6 rounded-3xl bg-brand-800 p-8 text-center text-white">
-            <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gold-500 text-brand-950"><Icon name="check" size={32} /></span>
-            <h1 className="mt-4 font-display text-3xl font-bold">Đặt hàng thành công!</h1>
-            <p className="mt-2 text-white/80">Cảm ơn {o.name}. Nhung Việt sẽ gọi số <b>{o.phone}</b> để xác nhận đơn trong giờ làm việc.</p>
-            <p className="mt-4 inline-block rounded-xl bg-white/10 px-4 py-2 text-sm">Mã đơn: <b className="text-gold-300">{o.code}</b> — lưu lại để tra cứu</p>
-          </div>
-        ) : (
-          <h1 className="mb-6 font-display text-3xl font-bold text-brand-800">Đơn hàng {o.code}</h1>
-        )}
+    <>
+      {/* ---------- Đầu trang */}
+      <section className={cx('relative overflow-hidden text-white', isNew ? 'bg-moss-800' : 'bg-brand-900')}>
+        <div className="absolute inset-0 bg-[radial-gradient(600px_280px_at_90%_0%,rgba(200,164,106,0.3),transparent_70%)]" />
+        <Container className="relative py-10">
+          {isNew ? (
+            <>
+              <div className="mx-auto mb-8 max-w-xl rounded-full bg-white/5 px-4 py-2 [&_span]:!text-white/80"><Steps current={3} /></div>
+              <div className="mx-auto max-w-2xl text-center">
+                <span className="mx-auto grid h-16 w-16 animate-fade-in place-items-center rounded-full bg-gold-400 text-brand-950 ring-8 ring-white/10"><Icon name="check" size={34} /></span>
+                <h1 className="mt-5 font-display text-[30px] font-bold sm:text-[38px]">Đặt hàng thành công!</h1>
+                <p className="mt-2 text-[15.5px] text-white/80">Cảm ơn <b className="text-white">{o.name}</b>. Nhung Việt sẽ gọi số <b className="text-white">{o.phone}</b> để xác nhận đơn trong giờ làm việc ({BRAND.workHours}).</p>
+                <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-3 rounded-2xl bg-white/10 px-5 py-3 ring-1 ring-white/15">
+                  <span className="text-sm text-white/75">Mã đơn hàng</span>
+                  <b className="font-display text-xl tracking-wide text-gold-300">{o.code}</b>
+                  <CopyCode code={o.code} light />
+                </div>
+                <p className="mt-2 text-xs text-white/60">Lưu lại mã đơn để tra cứu tại mục “Tra cứu đơn hàng”.</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <nav aria-label="Đường dẫn" className="mb-5 flex items-center gap-1.5 text-[12.5px] text-white/60">
+                <a href="/" className="hover:text-white">Trang chủ</a>
+                <Icon name="chevron-right" size={13} />
+                <a href="/tra-cuu-don-hang" className="hover:text-white">Tra cứu đơn hàng</a>
+                <Icon name="chevron-right" size={13} />
+                <span className="text-white/90">{o.code}</span>
+              </nav>
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <span className="kicker text-gold-300">Chi tiết đơn hàng</span>
+                  <h1 className="mt-2 flex flex-wrap items-center gap-3 font-display text-[28px] font-bold sm:text-[36px]">{o.code} <CopyCode code={o.code} light /></h1>
+                  <p className="mt-1 text-sm text-white/70">Đặt lúc {fmtDateTime(o.createdAt)} · {count} sản phẩm</p>
+                </div>
+                <span className={cx('inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold', cancelled ? 'bg-wine-600 text-white' : 'bg-gold-400 text-brand-950')}>
+                  <Icon name={cancelled ? 'circle-x' : ORDER_STEPS[stepIndex].icon} size={16} /> {o.statusLabel}
+                </span>
+              </div>
+            </>
+          )}
+        </Container>
+        <div className="h-1 bg-gradient-to-r from-gold-500 via-gold-300 to-gold-500" />
+      </section>
 
-        <section className="rounded-3xl border border-line bg-white p-6 shadow-card sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-sm text-stone-500">Đặt lúc {new Date(o.createdAt * 1000).toLocaleString('vi-VN')}</div>
-              <div className="mt-1 text-lg font-bold">Trạng thái: <span className={o.status === 'cancelled' ? 'text-wine-600' : 'text-moss-700'}>{o.statusLabel}</span></div>
+      <Container className="grid items-start gap-8 py-10 lg:grid-cols-[1fr_360px]">
+        <div className="grid gap-6">
+          {/* Tiến trình */}
+          <section className="rounded-3xl border border-line bg-white p-6 shadow-card sm:p-7">
+            <h2 className="font-display text-lg font-bold text-brand-800">Tình trạng đơn hàng</h2>
+            {cancelled ? (
+              <div className="mt-4 flex gap-3 rounded-2xl bg-wine-50 p-4 text-sm text-wine-700 ring-1 ring-wine-100">
+                <Icon name="circle-x" size={20} className="shrink-0" />
+                <span>Đơn hàng đã bị huỷ. Nếu cần đặt lại hoặc có thắc mắc, vui lòng gọi <a href={HOTLINE_HREF} className="font-bold underline">{BRAND.hotline}</a>.</span>
+              </div>
+            ) : (
+              <ol className="mt-6 grid gap-0 sm:grid-cols-4">
+                {ORDER_STEPS.map((st, i) => {
+                  const reached = i <= stepIndex;
+                  const current = i === stepIndex;
+                  return (
+                    <li key={st.key} className="relative flex gap-4 pb-6 last:pb-0 sm:flex-col sm:items-center sm:gap-0 sm:pb-0 sm:text-center">
+                      {i < ORDER_STEPS.length - 1 ? (
+                        <span aria-hidden="true" className={cx('absolute top-11 bottom-0 left-[21px] w-0.5 sm:top-[21px] sm:right-[-50%] sm:bottom-auto sm:left-1/2 sm:h-0.5 sm:w-auto', i < stepIndex ? 'bg-moss-500' : 'bg-line')} />
+                      ) : null}
+                      <span className={cx('relative z-10 grid h-11 w-11 shrink-0 place-items-center rounded-full ring-4 ring-white transition',
+                        current ? 'bg-brand-800 text-gold-300 shadow-lift' : reached ? 'bg-moss-600 text-white' : 'bg-cream text-stone-400')}>
+                        <Icon name={reached && !current ? 'check' : st.icon} size={19} />
+                      </span>
+                      <span className="sm:mt-3">
+                        <b className={cx('block text-sm', current ? 'text-brand-800' : reached ? 'text-ink' : 'text-stone-400')}>{st.label}</b>
+                        <small className={cx('mt-0.5 block text-xs', current ? 'text-stone-600' : 'text-stone-400', !current && 'sm:hidden')}>{st.text}</small>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+
+          {/* Sản phẩm */}
+          <section className="rounded-3xl border border-line bg-white p-6 shadow-card sm:p-7">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-bold text-brand-800">Sản phẩm ({count})</h2>
+              <button type="button" onClick={buyAgain} disabled={busy} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-800 hover:text-gold-700 disabled:opacity-50">
+                <Icon name="rotate-ccw" size={15} /> {busy ? 'Đang thêm…' : 'Mua lại'}
+              </button>
             </div>
-            <span className={cx('rounded-full px-3 py-1 text-sm font-semibold', o.paymentStatus === 'paid' ? 'bg-moss-100 text-moss-800' : 'bg-gold-100 text-gold-700')}>
-              {o.paymentStatus === 'paid' ? 'Đã thanh toán' : o.paymentLabel}
-            </span>
-          </div>
-          {o.status !== 'cancelled' ? (
-            <ol className="mt-6 grid grid-cols-4 gap-2 text-center text-xs">
-              {['Chờ xác nhận', 'Đã xác nhận', 'Đang giao', 'Hoàn tất'].map((label, i) => (
-                <li key={label} className="grid gap-2">
-                  <span className={cx('h-1.5 rounded-full', i <= stepIndex ? 'bg-gold-500' : 'bg-line')} />
-                  <span className={i <= stepIndex ? 'font-semibold text-brand-800' : 'text-stone-400'}>{label}</span>
+            <ul className="mt-4 divide-y divide-line">
+              {o.items.map((item, i) => (
+                <li key={i} className="flex items-center gap-4 py-3">
+                  <a href={'/san-pham/' + encodeURIComponent(item.productId)} className="relative h-16 w-16 shrink-0 rounded-xl border border-line bg-white">
+                    {item.thumb ? <img src={item.thumb} alt="" className="h-full w-full rounded-xl object-contain p-0.5" /> : null}
+                    <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-800 px-1 text-[11px] font-bold text-white">{item.qty}</span>
+                  </a>
+                  <span className="min-w-0 flex-1 text-sm">
+                    <a href={'/san-pham/' + encodeURIComponent(item.productId)} className="line-clamp-2 font-semibold hover:text-brand-800">{item.name}</a>
+                    <small className="text-stone-500">{money(item.price)} × {item.qty}</small>
+                  </span>
+                  <b className="whitespace-nowrap">{money(item.price * item.qty)}</b>
                 </li>
               ))}
-            </ol>
-          ) : null}
-
-          <ul className="mt-6 divide-y divide-line border-y border-line">
-            {o.items.map((item, i) => (
-              <li key={i} className="flex items-center gap-3 py-3 text-sm">
-                <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-cream">{item.thumb ? <img src={item.thumb} alt="" className="h-full w-full object-cover" /> : null}</span>
-                <span className="flex-1">{item.name} <span className="text-stone-500">× {item.qty}</span></span>
-                <b>{money(item.price * item.qty)}</b>
-              </li>
-            ))}
-          </ul>
-          <dl className="mt-4 ml-auto grid max-w-xs gap-2 text-sm">
-            <div className="flex justify-between"><dt className="text-stone-600">Tạm tính</dt><dd>{money(o.subtotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-stone-600">Phí giao hàng</dt><dd>{o.shippingFee ? money(o.shippingFee) : 'Miễn phí'}</dd></div>
-            <div className="flex justify-between border-t border-line pt-2 text-base"><dt className="font-bold">Tổng cộng</dt><dd className="font-bold text-wine-600">{money(o.total)}</dd></div>
-          </dl>
-
-          <div className="mt-6 grid gap-4 rounded-2xl bg-cream p-5 text-sm sm:grid-cols-2">
-            <div><div className="text-stone-500">Người nhận</div><b>{o.name}</b> · {o.phone}{o.email ? <div>{o.email}</div> : null}</div>
-            <div><div className="text-stone-500">Địa chỉ</div>{o.address}{o.note ? <div className="mt-1 text-stone-500">Ghi chú: {o.note}</div> : null}</div>
-          </div>
-          {o.payment === 'bank' && o.paymentStatus !== 'paid' && o.status !== 'cancelled' ? (
-            <p className="mt-4 flex gap-2 rounded-2xl border border-gold-300 bg-gold-50 p-4 text-sm text-brand-900">
-              <Icon name="info" size={17} className="mt-0.5 shrink-0 text-gold-600" />
-              Bạn chọn chuyển khoản: nhân viên Nhung Việt sẽ gửi số tài khoản kèm nội dung chuyển khoản <b>{o.code}</b> khi gọi xác nhận đơn.
-            </p>
-          ) : null}
-        </section>
-
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <a href="/san-pham" className="btn btn-primary">Tiếp tục mua sắm</a>
-          <a href={HOTLINE_HREF} className="btn btn-outline"><Icon name="phone-call" size={16} /> Hỏi về đơn: {BRAND.hotline}</a>
-          <a href={ZALO_HREF} target="_blank" rel="noopener" className="btn btn-outline">Chat Zalo</a>
+            </ul>
+            <dl className="mt-4 ml-auto grid max-w-xs gap-2 border-t border-line pt-4 text-[15px]">
+              <div className="flex justify-between"><dt className="text-stone-600">Tạm tính</dt><dd className="font-semibold">{money(o.subtotal)}</dd></div>
+              <div className="flex justify-between"><dt className="text-stone-600">Phí giao hàng</dt><dd className={cx('font-semibold', !o.shippingFee && 'text-moss-700')}>{o.shippingFee ? money(o.shippingFee) : 'Miễn phí'}</dd></div>
+              <div className="flex items-baseline justify-between border-t border-dashed border-line pt-3"><dt className="font-bold">Tổng cộng</dt><dd className="font-display text-2xl font-bold text-wine-600">{money(o.total)}</dd></div>
+            </dl>
+          </section>
         </div>
-      </div>
-    </Container>
+
+        {/* Cột phải */}
+        <aside className="grid gap-4 lg:sticky lg:top-28">
+          <section className="rounded-3xl border border-line bg-white p-6 shadow-card">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-brand-800"><Icon name="map-pin" size={17} /> Giao đến</h2>
+            <p className="mt-3 font-semibold">{o.name}</p>
+            <p className="text-sm text-stone-600">{o.phone}{o.email ? ' · ' + o.email : ''}</p>
+            <p className="mt-2 text-sm text-stone-600">{o.address}</p>
+            {o.note ? <p className="mt-3 rounded-xl bg-cream px-3 py-2 text-[13px] text-stone-600"><b className="text-ink">Ghi chú:</b> {o.note}</p> : null}
+          </section>
+
+          <section className="rounded-3xl border border-line bg-white p-6 shadow-card">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-brand-800"><Icon name={o.payment === 'bank' ? 'landmark' : 'banknote'} size={17} /> Thanh toán</h2>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="text-sm text-stone-600">{o.paymentLabel}</span>
+              <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-bold', paid ? 'bg-moss-100 text-moss-800' : 'bg-gold-100 text-gold-800')}>{paid ? 'Đã thanh toán' : 'Chưa thanh toán'}</span>
+            </div>
+            {o.payment === 'bank' && !paid && !cancelled ? (
+              <p className="mt-3 rounded-xl bg-gold-50 px-3 py-2.5 text-[13px] text-brand-900 ring-1 ring-gold-200">
+                Nhân viên sẽ gửi số tài khoản khi gọi xác nhận. Nội dung chuyển khoản: <b>{o.code}</b>
+              </p>
+            ) : o.payment !== 'bank' && !paid && !cancelled ? (
+              <p className="mt-3 text-[13px] text-stone-500">Thanh toán <b className="text-ink">{money(o.total)}</b> cho nhân viên giao hàng khi nhận.</p>
+            ) : null}
+          </section>
+
+          {isNew && !session.user ? (
+            <section className="rounded-3xl bg-gold-50 p-5 ring-1 ring-gold-200">
+              <h2 className="font-display text-base font-bold text-brand-800">Theo dõi đơn dễ hơn</h2>
+              <p className="mt-1 text-sm text-stone-600">Tạo tài khoản để xem lại các đơn đã đặt mà không cần nhập mã.</p>
+              <a href="/dang-ky?next=%2Ftai-khoan" className="btn btn-outline mt-3 w-full">Tạo tài khoản</a>
+            </section>
+          ) : null}
+
+          <section className="rounded-3xl bg-brand-800 p-5 text-white">
+            <h2 className="font-display text-base font-bold">Cần hỗ trợ về đơn hàng?</h2>
+            <p className="mt-1 text-sm text-white/70">Báo mã đơn <b className="text-gold-300">{o.code}</b> khi liên hệ.</p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <a href={HOTLINE_HREF} className="btn btn-gold !px-3"><Icon name="phone-call" size={16} /> Gọi</a>
+              {ZALO_HREF ? <a href={ZALO_HREF} target="_blank" rel="noopener" className="btn btn-ghost-light !px-3"><Icon name="message-circle" size={16} /> Zalo</a> : null}
+            </div>
+          </section>
+
+          <a href="/san-pham" className="btn btn-primary w-full">Tiếp tục mua sắm <Icon name="arrow-right" size={16} /></a>
+        </aside>
+      </Container>
+    </>
   );
 }
 
@@ -660,7 +782,8 @@ export function OrderPage({ params, query }: PageProps) {
 export function OrderLookupPage({ query }: PageProps) {
   const [code, setCode] = React.useState(query.ma || '');
   const [phone, setPhone] = React.useState('');
-  const [error, setError] = React.useState('');
+  const [error, setError] = React.useState(query.loi || '');
+  const session = useStore(subscribeSession, getSession);
   React.useEffect(() => setSeo({ title: 'Tra cứu đơn hàng | Nhung Việt', noindex: true }), []);
   const submit = (e: any) => {
     e.preventDefault();
@@ -668,19 +791,61 @@ export function OrderLookupPage({ query }: PageProps) {
     const p = phone.replace(/[\s.()-]/g, '');
     if (!c) return setError('Vui lòng nhập mã đơn hàng (VD: NV261215ABCD).');
     if (!PHONE_RE.test(p)) return setError('Vui lòng nhập số điện thoại đã dùng khi đặt hàng.');
+    setError('');
     navigate('/don-hang/' + encodeURIComponent(c) + '?sdt=' + encodeURIComponent(p));
   };
   return (
-    <Container className="py-14">
-      <form onSubmit={submit} className="mx-auto max-w-md rounded-3xl border border-line bg-white p-8 shadow-card" noValidate>
-        <span className="grid h-12 w-12 place-items-center rounded-full bg-brand-100 text-brand-800"><Icon name="package-search" size={22} /></span>
-        <h1 className="mt-4 font-display text-2xl font-bold text-brand-800">Tra cứu đơn hàng</h1>
-        <p className="mt-1 text-sm text-stone-500">Nhập mã đơn và số điện thoại đặt hàng.</p>
-        <label className="mt-6 grid gap-1.5"><span className="field-label">Mã đơn hàng</span><input className="field-input uppercase" value={code} onChange={(e: any) => setCode(e.target.value)} placeholder="NV261215ABCD" /></label>
-        <label className="mt-4 grid gap-1.5"><span className="field-label">Số điện thoại</span><input className="field-input" inputMode="tel" value={phone} onChange={(e: any) => setPhone(e.target.value)} placeholder="0938 133 830" /></label>
-        {error ? <p className="mt-4 text-sm text-wine-600" role="alert">{error}</p> : null}
-        <button type="submit" className="btn btn-primary btn-lg mt-6 w-full">Tra cứu</button>
-      </form>
-    </Container>
+    <>
+      <section className="border-b border-line bg-cream-200/60">
+        <Container className="py-8">
+          <nav aria-label="Đường dẫn" className="mb-4 flex items-center gap-1.5 text-[12.5px] text-stone-500">
+            <a href="/" className="hover:text-brand-800">Trang chủ</a>
+            <Icon name="chevron-right" size={13} />
+            <span className="text-ink">Tra cứu đơn hàng</span>
+          </nav>
+          <h1 className="font-display text-[28px] font-bold text-brand-800 sm:text-[34px]">Tra cứu đơn hàng</h1>
+          <p className="mt-1 text-[15px] text-stone-600">Xem tình trạng đơn bằng mã đơn và số điện thoại đã dùng khi đặt.</p>
+        </Container>
+      </section>
+      <Container className="grid items-start gap-6 py-10 lg:grid-cols-[1fr_380px]">
+        <form onSubmit={submit} className="rounded-3xl border border-line bg-white p-6 shadow-card sm:p-8" noValidate>
+          <div className="flex items-center gap-3">
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-800 text-gold-300"><Icon name="package-search" size={22} /></span>
+            <div>
+              <h2 className="font-display text-xl font-bold text-brand-800">Nhập thông tin đơn</h2>
+              <p className="text-sm text-stone-500">Không cần đăng nhập.</p>
+            </div>
+          </div>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <label className="grid gap-1.5"><span className="field-label">Mã đơn hàng</span><input className="field-input font-semibold tracking-wide uppercase" value={code} onChange={(e: any) => setCode(e.target.value)} placeholder="NV261215ABCD" autoComplete="off" /></label>
+            <label className="grid gap-1.5"><span className="field-label">Số điện thoại đặt hàng</span><input className="field-input" inputMode="tel" autoComplete="tel" value={phone} onChange={(e: any) => setPhone(e.target.value)} placeholder="0938 133 830" /></label>
+          </div>
+          {error ? <p className="mt-4 flex gap-2 rounded-xl bg-wine-50 p-3 text-sm text-wine-700" role="alert"><Icon name="circle-alert" size={16} className="mt-0.5 shrink-0" /> {error}</p> : null}
+          <button type="submit" className="btn btn-primary btn-lg mt-6 w-full sm:w-auto">Tra cứu đơn hàng <Icon name="arrow-right" size={17} /></button>
+        </form>
+        <aside className="grid gap-4">
+          {session.user ? (
+            <a href="/tai-khoan" className="flex items-center gap-3 rounded-2xl bg-moss-50 p-5 ring-1 ring-moss-200 transition hover:bg-moss-100">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-moss-700"><Icon name="user-round-check" size={19} /></span>
+              <span className="flex-1 text-sm"><b className="block text-moss-800">Đơn của tài khoản</b><span className="text-moss-700">Xem tất cả đơn đã đặt khi đăng nhập</span></span>
+              <Icon name="chevron-right" size={18} className="text-moss-700" />
+            </a>
+          ) : null}
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <h2 className="font-display text-base font-bold text-brand-800">Mã đơn hàng ở đâu?</h2>
+            <ul className="mt-3 grid gap-2.5 text-sm text-stone-600">
+              <li className="flex gap-2"><Icon name="circle-check" size={16} className="mt-0.5 shrink-0 text-moss-600" /> Hiện ngay trên trang “Đặt hàng thành công”, dạng <b className="text-ink">NV…</b></li>
+              <li className="flex gap-2"><Icon name="circle-check" size={16} className="mt-0.5 shrink-0 text-moss-600" /> Nhân viên đọc lại mã khi gọi xác nhận đơn.</li>
+              <li className="flex gap-2"><Icon name="circle-check" size={16} className="mt-0.5 shrink-0 text-moss-600" /> Đặt khi đã đăng nhập: xem trong mục Tài khoản.</li>
+            </ul>
+          </div>
+          <div className="flex items-center gap-3 rounded-2xl bg-brand-800 p-4 text-white">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-gold-300"><Icon name="headset" size={19} /></span>
+            <span className="min-w-0 flex-1 text-sm leading-tight">Quên mã đơn?<b className="block text-base">{BRAND.hotline}</b></span>
+            <a href={HOTLINE_HREF} className="btn btn-gold !px-4 !py-2">Gọi</a>
+          </div>
+        </aside>
+      </Container>
+    </>
   );
 }
