@@ -6,6 +6,9 @@ import { json, bad, cleanText, clampInt, cacheGet, cacheSet } from '../lib/http.
 const SORTS = {
   featured: 'p.sort_index ASC, p.created_at ASC',
   newest: 'p.created_at DESC, p.sort_index ASC',
+  // Giá 0 = "liên hệ báo giá" → luôn xếp cuối.
+  'price-asc': '(p.price <= 0) ASC, p.price ASC, p.sort_index ASC',
+  'price-desc': '(p.price <= 0) ASC, p.price DESC, p.sort_index ASC',
 };
 
 export const PRODUCT_COLUMNS = 'SELECT p.* FROM products p';

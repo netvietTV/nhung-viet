@@ -89,12 +89,13 @@ export function fetchCategories(): Promise<Category[]> {
   return categoriesPromise;
 }
 
-export function fetchProducts(query: { page?: number; pageSize?: number; category?: string; q?: string }): Promise<ProductList> {
+export function fetchProducts(query: { page?: number; pageSize?: number; category?: string; q?: string; sort?: string }): Promise<ProductList> {
   const params = new URLSearchParams();
   if (query.page) params.set('page', String(query.page));
   if (query.pageSize) params.set('pageSize', String(query.pageSize));
   if (query.category) params.set('category', query.category);
   if (query.q) params.set('q', query.q);
+  if (query.sort) params.set('sort', query.sort);
   return api<ProductList>('/products?' + params.toString());
 }
 
