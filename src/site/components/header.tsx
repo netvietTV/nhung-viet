@@ -285,7 +285,7 @@ export function Header({ path }: { path: string }) {
   const [menuOpen, setMenuOpen] = React.useState(false);
   React.useEffect(() => setMenuOpen(false), [path]);
   // Trang tài khoản / đăng nhập / đăng ký là khu vực riêng của khách: không hiện menu danh mục của website.
-  const accountArea = /^\/(tai-khoan|dang-nhap|dang-ky)(\/|$)/.test(path);
+  const accountArea = /^\/(tai-khoan|dang-nhap|dang-ky|gio-hang|thanh-toan|don-hang|tra-cuu-don-hang)(\/|$)/.test(path);
 
   return (
     <>

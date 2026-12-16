@@ -209,13 +209,21 @@ export function SignupPage({ query }: PageProps) {
 interface Profile { id: string; email: string; name: string; phone: string; createdAt: number }
 interface ProfileStats { orders: number; spend: number; lastOrder: number | null }
 
-const TABS = [
-  { key: 'don-hang', label: 'Đơn hàng của tôi', icon: 'package' },
-  { key: 'koc', label: 'KOC & Cộng tác viên', icon: 'badge-percent' },
-  { key: 'thong-tin', label: 'Thông tin cá nhân', icon: 'user-round' },
-  { key: 'mat-khau', label: 'Đổi mật khẩu', icon: 'key-round' },
-  { key: 'thiet-bi', label: 'Thiết bị đăng nhập', icon: 'monitor-smartphone' },
+const TAB_GROUPS = [
+  { title: 'Mua sắm', tabs: [
+    { key: 'tong-quan', label: 'Tổng quan', icon: 'layout-dashboard' },
+    { key: 'don-hang', label: 'Đơn hàng của tôi', icon: 'package' },
+  ] },
+  { title: 'Chương trình', tabs: [
+    { key: 'koc', label: 'KOC & Cộng tác viên', icon: 'badge-percent' },
+  ] },
+  { title: 'Tài khoản & bảo mật', tabs: [
+    { key: 'thong-tin', label: 'Thông tin cá nhân', icon: 'user-round' },
+    { key: 'mat-khau', label: 'Đổi mật khẩu', icon: 'key-round' },
+    { key: 'thiet-bi', label: 'Thiết bị đăng nhập', icon: 'monitor-smartphone' },
+  ] },
 ];
+const TABS = TAB_GROUPS.flatMap((g) => g.tabs);
 
 const STATUS_TONE: Record<string, string> = {
   pending: 'bg-gold-50 text-gold-700 ring-gold-200',
@@ -224,13 +232,24 @@ const STATUS_TONE: Record<string, string> = {
   done: 'bg-moss-50 text-moss-700 ring-moss-200',
   cancelled: 'bg-stone-100 text-stone-500 ring-stone-200',
 };
+const ORDER_FLOW = ['pending', 'confirmed', 'shipping', 'done'];
+const ORDER_FLOW_LABEL = ['Chờ xác nhận', 'Đã xác nhận', 'Đang giao', 'Hoàn tất'];
 
 const fmtDate = (sec: number, time = false) =>
   sec ? new Date(sec * 1000).toLocaleString('vi-VN', time ? { dateStyle: 'short', timeStyle: 'short' } : { dateStyle: 'medium' }) : '—';
 
+const orderHref = (o: Order) => '/don-hang/' + o.code + '?sdt=' + encodeURIComponent(o.phone);
+
+function useMyOrders() {
+  const [orders, setOrders] = React.useState<Order[] | null>(null);
+  const [error, setError] = React.useState('');
+  React.useEffect(() => { get<{ orders: Order[] }>('/account/orders').then((d) => setOrders(d.orders)).catch((e) => setError(errorMessage(e))); }, []);
+  return { orders, error };
+}
+
 export function AccountPage({ query }: PageProps) {
   const session = useSession();
-  const tab = TABS.some((t) => t.key === query.tab) ? query.tab : 'don-hang';
+  const tab = TABS.some((t) => t.key === query.tab) ? query.tab : 'tong-quan';
   const [profile, setProfile] = React.useState<Profile | null>(null);
   const [stats, setStats] = React.useState<ProfileStats | null>(null);
   React.useEffect(() => setSeo({ title: 'Tài khoản | Nhung Việt', noindex: true }), []);
@@ -246,54 +265,61 @@ export function AccountPage({ query }: PageProps) {
   const user = session.user;
   const name = (profile && profile.name) || user.name || user.email;
   const initials = name.split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]).join('').toUpperCase();
+  const current = TABS.find((t) => t.key === tab)!;
+  const doLogout = () => { logout(); navigate('/'); };
 
   return (
     <>
-      <section className="relative isolate overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 text-white">
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(520px_260px_at_85%_0%,rgba(200,164,106,0.3),transparent_70%)]" />
-        <Container className="flex flex-wrap items-center gap-5 py-9">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-gold-400 font-display text-2xl font-extrabold text-brand-950 shadow-lift">{initials || 'NV'}</span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-gold-200">Xin chào,</p>
-            <h1 className="truncate font-display text-[26px] font-bold sm:text-3xl">{name}</h1>
-            <p className="truncate text-sm text-white/70">{user.email}</p>
-            <KocBadge />
+      {/* ---------- Đầu trang */}
+      <section className="border-b border-line bg-cream-200/60">
+        <Container className="py-7">
+          <nav aria-label="Đường dẫn" className="mb-4 flex items-center gap-1.5 text-[12.5px] text-stone-500">
+            <a href="/" className="hover:text-brand-800">Trang chủ</a>
+            <Icon name="chevron-right" size={13} />
+            <a href="/tai-khoan" className="hover:text-brand-800">Tài khoản</a>
+            {tab !== 'tong-quan' ? <><Icon name="chevron-right" size={13} /><span className="text-ink">{current.label}</span></> : null}
+          </nav>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-brand-800 font-display text-xl font-bold text-gold-300 ring-4 ring-white shadow-card">{initials || 'NV'}</span>
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate font-display text-[24px] font-bold text-brand-800 sm:text-[30px]">Xin chào, {name}</h1>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-500">
+                <span className="truncate">{user.email}</span>
+                {profile ? <span className="hidden sm:inline">· Thành viên từ {fmtDate(profile.createdAt)}</span> : null}
+              </p>
+              <KocBadge />
+            </div>
+            {session.isStaff ? (
+              <a href="/admin" className="btn btn-outline !py-2"><Icon name="shield-check" size={16} /> Trang quản trị</a>
+            ) : null}
           </div>
-          <dl className="flex gap-3">
-            <div className="rounded-2xl bg-white/10 px-5 py-3 backdrop-blur">
-              <dt className="text-xs text-white/70">Đơn hàng</dt>
-              <dd className="font-display text-xl font-bold">{stats ? stats.orders : '—'}</dd>
-            </div>
-            <div className="rounded-2xl bg-white/10 px-5 py-3 backdrop-blur">
-              <dt className="text-xs text-white/70">Đã mua</dt>
-              <dd className="font-display text-xl font-bold">{stats ? money(stats.spend) : '—'}</dd>
-            </div>
-          </dl>
         </Container>
-        <div className="h-1 bg-gradient-to-r from-gold-500 via-gold-300 to-gold-500" />
       </section>
 
-      <Container className="grid items-start gap-6 py-10 lg:grid-cols-[260px_1fr]">
-        <nav aria-label="Tài khoản" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:sticky lg:top-28 lg:mx-0 lg:grid lg:overflow-visible lg:rounded-3xl lg:border lg:border-line lg:bg-white lg:p-3 lg:shadow-card">
-          {TABS.map((t) => (
-            <a
-              key={t.key}
-              href={'/tai-khoan?tab=' + t.key}
-              aria-current={tab === t.key ? 'page' : undefined}
-              className={cx(
-                'flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-[14.5px] font-semibold transition',
-                tab === t.key ? 'bg-brand-800 text-white' : 'border border-line bg-white text-stone-700 hover:bg-cream lg:border-0',
-              )}
-            >
-              <Icon name={t.icon} size={18} className={tab === t.key ? 'text-gold-300' : 'text-stone-400'} /> {t.label}
-            </a>
+      <Container className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 py-8 lg:grid-cols-[264px_minmax(0,1fr)] lg:py-10">
+        {/* Điều hướng: thanh cuộn ngang trên điện thoại, cột trái trên máy tính */}
+        <nav aria-label="Tài khoản" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:sticky lg:top-28 lg:mx-0 lg:block lg:overflow-visible lg:rounded-3xl lg:border lg:border-line lg:bg-white lg:p-3 lg:shadow-card">
+          {TAB_GROUPS.map((g) => (
+            <div key={g.title} className="contents lg:mb-2 lg:block">
+              <p className="hidden px-3 pt-3 pb-1.5 text-[11.5px] font-bold text-stone-400 lg:block">{g.title}</p>
+              {g.tabs.map((t) => (
+                <a key={t.key} href={'/tai-khoan?tab=' + t.key} aria-current={tab === t.key ? 'page' : undefined}
+                  className={cx('flex shrink-0 items-center gap-3 rounded-2xl px-4 py-2.5 text-[14.5px] font-semibold transition lg:rounded-xl lg:px-3',
+                    tab === t.key ? 'bg-brand-800 text-white' : 'border border-line bg-white text-stone-700 hover:bg-cream lg:border-0')}>
+                  <Icon name={t.icon} size={18} className={tab === t.key ? 'text-gold-300' : 'text-stone-400'} /> {t.label}
+                </a>
+              ))}
+            </div>
           ))}
-          <button type="button" onClick={() => { logout(); navigate('/'); }} className="flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-[14.5px] font-semibold text-wine-700 transition hover:bg-wine-50">
-            <Icon name="log-out" size={18} /> Đăng xuất
-          </button>
+          <div className="contents lg:mt-1 lg:block lg:border-t lg:border-line lg:pt-2">
+            <button type="button" onClick={doLogout} className="flex shrink-0 items-center gap-3 rounded-2xl border border-line bg-white px-4 py-2.5 text-[14.5px] font-semibold text-wine-700 transition hover:bg-wine-50 lg:w-full lg:rounded-xl lg:border-0 lg:px-3">
+              <Icon name="log-out" size={18} /> Đăng xuất
+            </button>
+          </div>
         </nav>
 
         <div className="min-w-0">
+          {tab === 'tong-quan' ? <OverviewTab stats={stats} profile={profile} /> : null}
           {tab === 'don-hang' ? <OrdersTab /> : null}
           {tab === 'koc' ? <KocTab /> : null}
           {tab === 'thong-tin' ? <ProfileTab profile={profile} onSaved={(p) => { setProfile(p); void refreshSession(true); }} /> : null}
@@ -302,6 +328,118 @@ export function AccountPage({ query }: PageProps) {
         </div>
       </Container>
     </>
+  );
+}
+
+// ------------------------------------------------------------------ Tổng quan
+function MiniProgress({ status }: { status: string }) {
+  if (status === 'cancelled') return <p className="text-xs font-semibold text-stone-500">Đơn đã huỷ</p>;
+  const idx = Math.max(0, ORDER_FLOW.indexOf(status));
+  return (
+    <div>
+      <div className="flex gap-1">
+        {ORDER_FLOW.map((k, i) => <span key={k} className={cx('h-1.5 flex-1 rounded-full', i <= idx ? (idx === 3 ? 'bg-moss-500' : 'bg-gold-500') : 'bg-line')} />)}
+      </div>
+      <div className="mt-1.5 hidden justify-between text-[11px] text-stone-400 sm:flex">
+        {ORDER_FLOW_LABEL.map((l, i) => <span key={l} className={i === idx ? 'font-bold text-brand-800' : ''}>{l}</span>)}
+      </div>
+    </div>
+  );
+}
+
+function OverviewTab({ stats, profile }: { stats: ProfileStats | null; profile: Profile | null }) {
+  const { orders } = useMyOrders();
+  const koc = useKocStatus();
+  const active = (orders || []).filter((o) => o.status !== 'done' && o.status !== 'cancelled').length;
+  const latest = orders && orders.length ? orders[0] : null;
+  const missingPhone = profile && !profile.phone;
+  const cards = [
+    { icon: 'package', label: 'Tổng đơn hàng', value: stats ? String(stats.orders) : '—', tone: 'bg-brand-50 text-brand-800' },
+    { icon: 'truck', label: 'Đang xử lý', value: orders ? String(active) : '—', tone: 'bg-gold-50 text-gold-700' },
+    { icon: 'wallet', label: 'Đã mua', value: stats ? money(stats.spend) : '—', tone: 'bg-moss-50 text-moss-700' },
+  ];
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
+        {cards.map((c) => (
+          <div key={c.label} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-card">
+            <span className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-xl', c.tone)}><Icon name={c.icon} size={20} /></span>
+            <span className="min-w-0"><small className="block text-xs text-stone-500">{c.label}</small><b className="block truncate font-display text-xl text-ink">{c.value}</b></span>
+          </div>
+        ))}
+      </div>
+
+      {missingPhone ? (
+        <a href="/tai-khoan?tab=thong-tin" className="flex items-center gap-3 rounded-2xl bg-gold-50 p-4 text-sm ring-1 ring-gold-200 transition hover:bg-gold-100">
+          <Icon name="circle-alert" size={18} className="shrink-0 text-gold-700" />
+          <span className="flex-1 text-brand-900">Thêm số điện thoại để form đặt hàng được điền sẵn.</span>
+          <span className="font-semibold text-brand-800">Cập nhật →</span>
+        </a>
+      ) : null}
+
+      <Panel title="Đơn hàng gần nhất" action={orders && orders.length ? <a href="/tai-khoan?tab=don-hang" className="text-sm font-semibold text-brand-800 hover:text-gold-700">Xem tất cả ({orders.length}) →</a> : null}>
+        {!orders ? <p className="text-sm text-stone-500">Đang tải…</p> : null}
+        {orders && !latest ? (
+          <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-cream p-5">
+            <img src={IMG + 'hop-6-lo.jpg'} alt="" className="h-16 w-16 rounded-xl bg-white object-contain" />
+            <div className="min-w-0 flex-1">
+              <b className="block text-brand-800">Anh/chị chưa có đơn hàng nào</b>
+              <span className="text-sm text-stone-500">Hộp quà Nhung nai Mật ong Đông trùng hạ thảo 3, 6 và 10 lọ.</span>
+            </div>
+            <a href="/san-pham" className="btn btn-primary">Mua sắm ngay</a>
+          </div>
+        ) : null}
+        {latest ? (
+          <a href={orderHref(latest)} className="block rounded-2xl border border-line p-5 transition hover:border-brand-200 hover:shadow-card">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <b className="font-display text-brand-800">#{latest.code}</b>
+              <span className="text-stone-500">{fmtDate(latest.createdAt, true)}</span>
+              <span className={cx('ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold ring-1', STATUS_TONE[latest.status] || STATUS_TONE.pending)}>{latest.statusLabel}</span>
+            </div>
+            <div className="mt-4 flex items-center gap-4">
+              <div className="flex -space-x-3">
+                {latest.items.slice(0, 3).map((it) => <img key={it.productId} src={it.thumb || IMG + 'hop-6-lo.jpg'} alt="" className="h-14 w-14 rounded-xl border-2 border-white bg-cream object-cover" />)}
+              </div>
+              <p className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold text-ink">{latest.items.map((it) => it.name + ' × ' + it.qty).join(', ')}</p>
+              <b className="font-display text-lg text-wine-600">{money(latest.total)}</b>
+            </div>
+            <div className="mt-4"><MiniProgress status={latest.status} /></div>
+          </a>
+        ) : null}
+      </Panel>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+        <a href="/tai-khoan?tab=koc" className="group flex gap-4 rounded-3xl bg-moss-800 p-6 text-white transition hover:bg-moss-700">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/10 text-gold-300"><Icon name="badge-percent" size={22} /></span>
+          <span className="min-w-0 flex-1">
+            <b className="block font-display text-lg">KOC & Cộng tác viên</b>
+            <span className="text-sm text-white/75">{koc === undefined ? 'Đang tải…' : koc ? 'Trạng thái: ' + koc.statusLabel : 'Chia sẻ sản phẩm, nhận hoa hồng. Đăng ký miễn phí.'}</span>
+          </span>
+          <Icon name="arrow-right" size={18} className="self-center text-gold-300 transition group-hover:translate-x-1" />
+        </a>
+        <div className="flex gap-4 rounded-3xl border border-line bg-white p-6 shadow-card">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-800"><Icon name="headset" size={22} /></span>
+          <span className="min-w-0 flex-1">
+            <b className="block font-display text-lg text-brand-800">Cần hỗ trợ?</b>
+            <span className="text-sm text-stone-500">Tư vấn chọn quà, đổi thông tin đơn hàng.</span>
+            <a href={HOTLINE_HREF} className="mt-2 block font-display text-lg font-bold text-wine-600">{BRAND.hotline}</a>
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
+        {[
+          { href: '/san-pham', icon: 'gift', label: 'Chọn hộp quà' },
+          { href: '/tra-cuu-don-hang', icon: 'package-search', label: 'Tra cứu đơn khác' },
+          { href: '/tai-khoan?tab=mat-khau', icon: 'key-round', label: 'Đổi mật khẩu' },
+        ].map((l) => (
+          <a key={l.href} href={l.href} className="flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3.5 text-sm font-semibold text-stone-700 transition hover:border-brand-200 hover:text-brand-800">
+            <Icon name={l.icon} size={18} className="text-gold-600" /> {l.label}
+            <Icon name="chevron-right" size={16} className="ml-auto text-stone-300" />
+          </a>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -421,14 +559,33 @@ function Panel({ title, sub, children, action }: { title: string; sub?: string; 
   );
 }
 
+const ORDER_FILTERS = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'active', label: 'Đang xử lý' },
+  { key: 'done', label: 'Hoàn tất' },
+  { key: 'cancelled', label: 'Đã huỷ' },
+];
+
 function OrdersTab() {
-  const [orders, setOrders] = React.useState<Order[] | null>(null);
-  const [error, setError] = React.useState('');
-  React.useEffect(() => { get<{ orders: Order[] }>('/account/orders').then((d) => setOrders(d.orders)).catch((e) => setError(errorMessage(e))); }, []);
+  const { orders, error } = useMyOrders();
+  const [filter, setFilter] = React.useState('all');
+  const match = (o: Order) => filter === 'all' || (filter === 'active' ? o.status !== 'done' && o.status !== 'cancelled' : o.status === filter);
+  const list = (orders || []).filter(match);
+  const countOf = (k: string) => (orders || []).filter((o) => k === 'all' || (k === 'active' ? o.status !== 'done' && o.status !== 'cancelled' : o.status === k)).length;
   return (
     <Panel title="Đơn hàng của tôi" sub="Các đơn đặt khi đã đăng nhập. Đơn đặt không đăng nhập: dùng Tra cứu đơn hàng." action={<a href="/tra-cuu-don-hang" className="btn btn-outline">Tra cứu đơn hàng</a>}>
       {error ? <FormError text={error} /> : null}
       {!orders && !error ? <p className="text-sm text-stone-500">Đang tải…</p> : null}
+      {orders && orders.length ? (
+        <div className="no-scrollbar -mx-1 mb-5 flex gap-2 overflow-x-auto px-1">
+          {ORDER_FILTERS.map((f) => (
+            <button key={f.key} type="button" onClick={() => setFilter(f.key)} aria-pressed={filter === f.key}
+              className={cx('shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition', filter === f.key ? 'bg-brand-800 text-white' : 'bg-cream text-stone-600 hover:bg-cream-200')}>
+              {f.label} <span className={filter === f.key ? 'text-gold-300' : 'text-stone-400'}>{countOf(f.key)}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {orders && !orders.length ? (
         <div className="grid place-items-center rounded-2xl bg-cream px-6 py-12 text-center">
           <span className="grid h-14 w-14 place-items-center rounded-full bg-white text-brand-800 shadow-card"><Icon name="package" size={26} /></span>
@@ -437,9 +594,10 @@ function OrdersTab() {
           <a href="/san-pham" className="btn btn-primary mt-5">Xem sản phẩm</a>
         </div>
       ) : null}
-      {orders && orders.length ? (
+      {orders && orders.length && !list.length ? <p className="rounded-2xl bg-cream px-5 py-8 text-center text-sm text-stone-500">Không có đơn nào ở mục này.</p> : null}
+      {list.length ? (
         <ul className="grid gap-4">
-          {orders.map((o) => (
+          {list.map((o) => (
             <li key={o.id} className="overflow-hidden rounded-2xl border border-line transition hover:border-brand-200 hover:shadow-card">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-cream/70 px-5 py-3 text-sm">
                 <b className="font-display text-brand-800">#{o.code}</b>
@@ -458,9 +616,10 @@ function OrdersTab() {
                 </div>
                 <div className="text-right">
                   <b className="block font-display text-lg text-wine-600">{money(o.total)}</b>
-                  <a href={'/don-hang/' + o.code + '?sdt=' + encodeURIComponent(o.phone)} className="text-sm font-semibold text-brand-800 hover:text-gold-600">Xem chi tiết →</a>
+                  <a href={orderHref(o)} className="text-sm font-semibold text-brand-800 hover:text-gold-600">Xem chi tiết →</a>
                 </div>
               </div>
+              <div className="px-5 pb-4"><MiniProgress status={o.status} /></div>
             </li>
           ))}
         </ul>
