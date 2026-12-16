@@ -495,7 +495,7 @@ export function CheckoutPage() {
                         <span className={cx('grid h-10 w-10 place-items-center rounded-xl', on ? 'bg-brand-800 text-gold-300' : 'bg-cream text-brand-800')}><Icon name={key === 'bank' ? 'landmark' : 'banknote'} size={19} /></span>
                         <b className="leading-snug">{label}</b>
                       </span>
-                      <small className="text-[13px] text-stone-500">{key === 'bank' ? 'Nhân viên gửi số tài khoản qua Zalo / điện thoại khi xác nhận đơn.' : 'Kiểm tra hàng rồi thanh toán cho nhân viên giao hàng.'}</small>
+                      <small className="text-[13px] text-stone-500">{key === 'bank' ? (config.bankQr ? 'Quét mã VietQR ngay sau khi đặt — số tiền và nội dung điền sẵn.' : 'Nhân viên gửi số tài khoản qua Zalo / điện thoại khi xác nhận đơn.') : 'Kiểm tra hàng rồi thanh toán cho nhân viên giao hàng.'}</small>
                       <span className={cx('absolute top-3 right-3 grid h-5 w-5 place-items-center rounded-full border-2', on ? 'border-brand-800 bg-brand-800 text-white' : 'border-line')}>{on ? <Icon name="check" size={12} /> : null}</span>
                     </label>
                   );
@@ -567,6 +567,93 @@ export function CheckoutPage() {
   );
 }
 
+function CopyValue({ value, label }: { value: string; label: string }) {
+  const [done, setDone] = React.useState(false);
+  return (
+    <button type="button" aria-label={'Sao chép ' + label}
+      onClick={() => { void navigator.clipboard?.writeText(value).then(() => { setDone(true); setTimeout(() => setDone(false), 1800); }).catch(() => toast('Không sao chép được, vui lòng chép thủ công', 'err')); }}
+      className={cx('inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition', done ? 'bg-moss-50 text-moss-700' : 'bg-cream text-brand-800 hover:bg-cream-200')}>
+      <Icon name={done ? 'check' : 'copy'} size={12} /> {done ? 'Đã chép' : 'Chép'}
+    </button>
+  );
+}
+
+/** Chuyển khoản: VietQR có sẵn số tiền + nội dung (server cấp từ tài khoản Admin cấu hình). Tự kiểm tra khi tiền về. */
+function BankTransferCard({ order, phone, onPaid }: { order: Order; phone: string; onPaid: () => void }) {
+  const t = order.bankTransfer;
+  React.useEffect(() => {
+    if (!t) return undefined;
+    let stopped = false;
+    let busy = false;
+    const startedAt = Date.now();
+    const check = async () => {
+      if (stopped || busy || document.visibilityState === 'hidden') return;
+      if (Date.now() - startedAt > 45 * 60 * 1000) { stop(); return; }
+      busy = true;
+      try {
+        const fresh = await fetchOrder(order.code, phone);
+        if (!stopped && fresh.order && fresh.order.paymentStatus === 'paid') { stop(); onPaid(); }
+      } catch (_) { /* thử lại lần sau */ }
+      busy = false;
+    };
+    const timer = window.setInterval(check, t.autoConfirm ? 10000 : 30000);
+    const onVisible = () => { if (document.visibilityState === 'visible') void check(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    function stop() {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    }
+    return stop;
+  }, [order.code, t && t.autoConfirm]);
+  if (!t) return null;
+  const rows: [string, string, string | null][] = [
+    ['Ngân hàng', t.bankName, null],
+    ['Số tài khoản', t.accountNumber, t.accountNumber],
+    ['Chủ tài khoản', t.accountHolder, null],
+    ['Số tiền', money(t.amount), String(t.amount)],
+    ['Nội dung', t.content, t.content],
+  ];
+  return (
+    <section id="bank-transfer" className="scroll-mt-28 overflow-hidden rounded-3xl border-2 border-gold-300 bg-white shadow-card">
+      <div className="flex items-center gap-3 bg-gold-50 px-6 py-4">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-800 text-gold-300"><Icon name="qr-code" size={20} /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-lg font-bold text-brand-800">Thanh toán chuyển khoản</h2>
+          <p className="text-[13px] text-stone-600">Quét mã bằng ứng dụng ngân hàng — số tiền và nội dung đã điền sẵn.</p>
+        </div>
+      </div>
+      <div className="grid gap-6 p-6 sm:grid-cols-[220px_1fr]">
+        <figure className="mx-auto w-full max-w-[240px]">
+          <div className="rounded-2xl border border-line bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" role="img"
+            aria-label={'Mã VietQR chuyển ' + money(t.amount) + ' tới ' + t.bankName + ' ' + t.accountNumber}
+            dangerouslySetInnerHTML={{ __html: t.qrSvg }} />
+          <figcaption className="mt-2 text-center text-xs text-stone-500">VietQR · {t.bankName}</figcaption>
+        </figure>
+        <dl className="grid content-start gap-2.5">
+          {rows.map(([label, value, copy]) => (
+            <div key={label} className="flex items-center gap-3 rounded-xl bg-cream/60 px-3.5 py-2.5">
+              <dt className="w-28 shrink-0 text-[13px] text-stone-500">{label}</dt>
+              <dd className={cx('min-w-0 flex-1 font-semibold break-all', label === 'Số tiền' ? 'font-display text-lg text-wine-600' : label === 'Nội dung' ? 'tracking-wide text-brand-800' : 'text-ink')}>{value}</dd>
+              {copy ? <CopyValue value={copy} label={label.toLowerCase()} /> : null}
+            </div>
+          ))}
+          {t.branch ? <p className="px-1 text-xs text-stone-500">Chi nhánh: {t.branch}</p> : null}
+        </dl>
+      </div>
+      <div className="border-t border-line px-6 py-4 text-[13.5px] text-stone-600">
+        <p>Vui lòng chuyển <b className="text-ink">đúng số tiền</b> và giữ nguyên nội dung <b className="text-brand-800">“{t.content}”</b> để Nhung Việt đối soát. {t.autoConfirm ? 'Đơn được tự động ghi nhận đã thanh toán ngay khi tiền về.' : 'Nhung Việt sẽ xác nhận sau khi kiểm tra giao dịch.'}</p>
+        <p className="mt-3 flex items-center gap-2 font-semibold text-gold-700" role="status">
+          <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold-400 opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-gold-500" /></span>
+          Đang chờ thanh toán — trang sẽ tự báo khi nhận được tiền.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 // ------------------------------------------------------------------ /don-hang/:code?sdt=
 const ORDER_STEPS = [
   { key: 'pending', label: 'Chờ xác nhận', icon: 'clipboard-list', text: 'Nhung Việt đã nhận đơn và sẽ gọi xác nhận.' },
@@ -592,6 +679,7 @@ export function OrderPage({ params, query }: PageProps) {
   const { data, error, loading, reload } = useLoad<{ order: Order }>(() => (phone ? fetchOrder(code, phone) : Promise.reject(new Error(''))), [code, phone]);
   const session = useStore(subscribeSession, getSession);
   const [busy, setBusy] = React.useState(false);
+  const [justPaid, setJustPaid] = React.useState(false);
   React.useEffect(() => setSeo({ title: 'Đơn hàng ' + code + ' | Nhung Việt', noindex: true }), [code]);
 
   if (!phone) return <OrderLookupPage params={{}} query={{ ma: code }} />;
@@ -698,6 +786,19 @@ export function OrderPage({ params, query }: PageProps) {
             )}
           </section>
 
+          {o.payment === 'bank' && paid ? (
+            <section className={cx('flex gap-4 rounded-3xl bg-moss-50 p-6 ring-1 ring-moss-200', justPaid && 'animate-fade-in')} role="status">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-moss-600 text-white"><Icon name="badge-check" size={24} /></span>
+              <div>
+                <h2 className="font-display text-lg font-bold text-moss-800">Đã nhận thanh toán</h2>
+                <p className="mt-0.5 text-sm text-moss-800/80">Nhung Việt đã nhận {money(o.total)} cho đơn {o.code}{o.paidAt ? ' lúc ' + fmtDateTime(o.paidAt) : ''}. Đơn sẽ sớm được đóng gói và giao.</p>
+              </div>
+            </section>
+          ) : null}
+          {o.payment === 'bank' && !paid && !cancelled && o.bankTransfer ? (
+            <BankTransferCard order={o} phone={phone} onPaid={() => { setJustPaid(true); toast('Đã nhận thanh toán cho đơn ' + o.code, 'ok'); reload(); }} />
+          ) : null}
+
           {/* Sản phẩm */}
           <section className="rounded-3xl border border-line bg-white p-6 shadow-card sm:p-7">
             <div className="flex items-center justify-between gap-3">
@@ -746,9 +847,15 @@ export function OrderPage({ params, query }: PageProps) {
               <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-bold', paid ? 'bg-moss-100 text-moss-800' : 'bg-gold-100 text-gold-800')}>{paid ? 'Đã thanh toán' : 'Chưa thanh toán'}</span>
             </div>
             {o.payment === 'bank' && !paid && !cancelled ? (
-              <p className="mt-3 rounded-xl bg-gold-50 px-3 py-2.5 text-[13px] text-brand-900 ring-1 ring-gold-200">
-                Nhân viên sẽ gửi số tài khoản khi gọi xác nhận. Nội dung chuyển khoản: <b>{o.code}</b>
-              </p>
+              o.bankTransfer ? (
+                <a href="#bank-transfer" className="mt-3 flex items-center gap-2 rounded-xl bg-gold-50 px-3 py-2.5 text-[13px] font-semibold text-brand-900 ring-1 ring-gold-200 hover:bg-gold-100">
+                  <Icon name="qr-code" size={15} /> Quét mã VietQR để thanh toán <Icon name="arrow-down" size={14} className="ml-auto" />
+                </a>
+              ) : (
+                <p className="mt-3 rounded-xl bg-gold-50 px-3 py-2.5 text-[13px] text-brand-900 ring-1 ring-gold-200">
+                  Nhân viên sẽ gửi số tài khoản khi gọi xác nhận. Nội dung chuyển khoản: <b>{o.code}</b>
+                </p>
+              )
             ) : o.payment !== 'bank' && !paid && !cancelled ? (
               <p className="mt-3 text-[13px] text-stone-500">Thanh toán <b className="text-ink">{money(o.total)}</b> cho nhân viên giao hàng khi nhận.</p>
             ) : null}

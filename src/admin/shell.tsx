@@ -19,6 +19,7 @@ import { RolesModule } from '../features/admin/roles.tsx';
 import { BannersModule } from '../features/admin/banners.tsx';
 import { AuditModule } from '../features/admin/audit.tsx';
 import { BackupModule } from '../features/admin/backup.tsx';
+import { PaymentSettingsModule } from '../features/admin/payments.tsx';
 import { getSession } from '../features/auth/store.ts';
 import { canRead, permissionOf } from './perms.ts';
 import type { PublicUser } from '../types/index.ts';
@@ -50,13 +51,14 @@ const MODULES: ModuleDef[] = [
   { key: 'san-pham', label: 'Sản phẩm', icon: 'package', group: 'Kinh doanh', render: () => <ProductsModule /> },
   { key: 'banner', label: 'Banner trang chủ', icon: 'gallery-horizontal', group: 'Nội dung', render: () => <BannersModule /> },
   { key: 'bai-viet', label: 'Bài viết', icon: 'newspaper', group: 'Nội dung', render: () => <PostsModule /> },
+  { key: 'thanh-toan', label: 'Thanh toán', icon: 'landmark', group: 'Cài đặt', render: () => <PaymentSettingsModule /> },
   { key: 'nhan-vien', label: 'Nhân viên', icon: 'users-round', group: 'Hệ thống', render: () => <StaffModule /> },
   { key: 'phan-quyen', label: 'Vai trò & phân quyền', icon: 'key-round', group: 'Hệ thống', render: () => <RolesModule /> },
   { key: 'nhat-ky', label: 'Nhật ký thao tác', icon: 'scroll-text', group: 'Hệ thống', render: () => <AuditModule /> },
   { key: 'sao-luu', label: 'Sao lưu dữ liệu', icon: 'database-backup', group: 'Hệ thống', render: () => <BackupModule /> },
 ];
 
-const GROUPS = ['Tổng quan', 'Kinh doanh', 'Nội dung', 'Hệ thống'];
+const GROUPS = ['Tổng quan', 'Kinh doanh', 'Nội dung', 'Cài đặt', 'Hệ thống'];
 
 export function moduleHref(key: string): string {
   return key === 'dashboard' ? '/admin' : '/admin/' + key;

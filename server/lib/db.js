@@ -1188,6 +1188,12 @@ Sản xuất bởi: Công ty Cổ phần Tam Nông', 0, 1, 7, ${SEED_AT})
 <h2>Đồng hành cùng đối tác</h2><p>Tam Nông đang tìm kiếm các đối tác phân phối, khách hàng doanh nghiệp và đơn vị có nhu cầu quà tặng cao cấp. Liên hệ qua trang <a href="/lien-he">Liên hệ</a> hoặc đăng ký <a href="/koc">KOC &amp; Cộng tác viên</a>.</p>','/images/nv/banner-nhung-nai.jpg','Tam Nông hiện diện tại nhiều hệ thống siêu thị toàn quốc','tin-nhung-viet','["phân phối", "siêu thị", "đối tác"]','published',EXTRACT(EPOCH FROM now())::bigint-1728000,'Nhung Việt',EXTRACT(EPOCH FROM now())::bigint,EXTRACT(EPOCH FROM now())::bigint)
       ) AS v WHERE NOT EXISTS (SELECT 1 FROM posts);`,
   },
+  {
+    // Thanh toán chuyển khoản (VietQR + SePay) chuyển từ Việt Cam: phân hệ quyền 'thanh-toan' cho các vai trò hệ thống.
+    // Bảng bank_accounts / bank_transactions và các cột pay_* của orders đã có từ migration trước.
+    id: 106,
+    sql: newModuleSeedSql('thanh-toan') || 'SELECT 1;',
+  },
 ];
 
 /** Nạp quyền mặc định của MỘT phân hệ mới cho các vai trò hệ thống đã có (không đụng vai trò tự tạo). */

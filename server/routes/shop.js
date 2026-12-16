@@ -9,6 +9,7 @@
 import { json, bad, cleanText, clampInt, checkRateLimit, clientIp } from '../lib/http.js';
 import { notify } from '../lib/notify.js';
 import { currentUser } from '../lib/auth.js';
+import { paymentTarget, snapshotStatement, transferInfo } from '../lib/payments.js';
 
 export const SHIPPING_FEE = 30000;
 export const FREE_SHIP_FROM = 1000000;
@@ -54,6 +55,7 @@ export function mapOrder(row, items) {
     payment: row.payment_method,
     paymentLabel: PAYMENT_METHODS[row.payment_method] || row.payment_method,
     paymentStatus: row.payment_status || 'unpaid',
+    paidAt: row.paid_at === null || row.paid_at === undefined ? null : Number(row.paid_at),
     status: row.status,
     statusLabel: ORDER_STATUSES[row.status] || row.status,
     createdAt: Number(row.created_at),
@@ -122,6 +124,11 @@ async function create(request, env) {
     // Trừ tồn có điều kiện: hai khách mua cùng lúc không làm tồn âm (lô bị huỷ nếu không đủ).
     ...lines.map((l) => env.DB.prepare('UPDATE products SET stock = stock - ?, sold = sold + ? WHERE id = ? AND stock >= ?').bind(l.qty, l.qty, l.id, l.qty)),
   ];
+  // Chuyển khoản: chụp tài khoản nhận tiền hiện hành vào đơn (Admin đổi tài khoản sau đó không ảnh hưởng đơn cũ).
+  if (payment === 'bank') {
+    const target = await paymentTarget(env);
+    if (target) statements.push(snapshotStatement(env, orderId, target));
+  }
   try {
     await env.DB.batch(statements);
   } catch (error) {
@@ -144,13 +151,18 @@ async function show(env, code, url) {
   const row = await env.DB.prepare('SELECT * FROM orders WHERE code = ?').bind(cleanText(code, 30).toUpperCase()).first();
   // Cùng một thông báo cho "không có mã" và "sai số điện thoại" — không để lộ mã nào tồn tại.
   if (!row || row.phone !== phone) return bad('Không tìm thấy đơn hàng với mã và số điện thoại này', 404);
-  const { results } = await env.DB.prepare('SELECT * FROM order_items WHERE order_id = ?').bind(row.id).all();
-  return json({ order: mapOrder(row, results) });
+  const [{ results }, bankTransfer] = await Promise.all([
+    env.DB.prepare('SELECT * FROM order_items WHERE order_id = ?').bind(row.id).all(),
+    transferInfo(env, row).catch(() => null),
+  ]);
+  return json({ order: { ...mapOrder(row, results), bankTransfer } }, 200, { 'Cache-Control': 'private, no-store' });
 }
 
 export async function handle(request, env, segments, url) {
   if (segments[0] === 'shop' && segments[1] === 'config' && request.method === 'GET') {
-    return json({ shippingFee: SHIPPING_FEE, freeShipFrom: FREE_SHIP_FROM, payments: PAYMENT_METHODS });
+    // bankQr: đã có tài khoản nhận tiền → khách được quét VietQR ngay sau khi đặt.
+    const target = await paymentTarget(env).catch(() => null);
+    return json({ shippingFee: SHIPPING_FEE, freeShipFrom: FREE_SHIP_FROM, payments: PAYMENT_METHODS, bankQr: Boolean(target) });
   }
   if (segments[0] !== 'orders') return null;
   if (!segments[1] && request.method === 'POST') return create(request, env);

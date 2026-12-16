@@ -133,6 +133,8 @@ export interface ShopConfig {
   shippingFee: number;
   freeShipFrom: number;
   payments: Record<string, string>;
+  /** Admin đã cấu hình tài khoản nhận tiền → hiện VietQR sau khi đặt. */
+  bankQr?: boolean;
 }
 
 export interface OrderInput {
@@ -143,6 +145,18 @@ export interface OrderInput {
   address: string;
   note?: string;
   payment: string;
+}
+
+export interface BankTransfer {
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  branch: string;
+  amount: number;
+  content: string;
+  qrSvg: string;
+  autoConfirm: boolean;
 }
 
 export interface Order {
@@ -159,6 +173,9 @@ export interface Order {
   payment: string;
   paymentLabel: string;
   paymentStatus: string;
+  paidAt?: number | null;
+  /** Thông tin chuyển khoản + VietQR (chỉ đơn chuyển khoản chưa thanh toán, Admin đã cấu hình tài khoản nhận tiền). */
+  bankTransfer?: BankTransfer | null;
   status: string;
   statusLabel: string;
   createdAt: number;

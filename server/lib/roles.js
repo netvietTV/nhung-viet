@@ -28,7 +28,7 @@ export const ROLE_LABELS = {
 
 /** Danh sách phân hệ — key trùng với đường dẫn /admin/<key>. */
 export const MODULE_KEYS = [
-  'dashboard', 'don-hang', 'yeu-cau', 'san-pham', 'banner', 'bai-viet',
+  'dashboard', 'don-hang', 'thanh-toan', 'yeu-cau', 'san-pham', 'banner', 'bai-viet',
   'nhan-vien', 'phan-quyen', 'nhat-ky', 'sao-luu',
 ];
 
@@ -41,7 +41,7 @@ export const ROLE_PERMISSIONS = {
   // Điều hành mọi nghiệp vụ; xem (không sửa) nhân viên & vai trò; xem nhật ký; không tải bản sao lưu.
   manager: { ...ALL_WRITE, 'nhan-vien': 'r', 'phan-quyen': 'r', 'nhat-ky': 'r', 'sao-luu': undefined },
   // Kinh doanh: xử lý yêu cầu báo giá / đại lý / quà tặng; xem sản phẩm.
-  sales: { dashboard: 'r', 'don-hang': 'w', 'yeu-cau': 'w', 'san-pham': 'r' },
+  sales: { dashboard: 'r', 'don-hang': 'w', 'thanh-toan': 'r', 'yeu-cau': 'w', 'san-pham': 'r' },
   // Marketing: sản phẩm, banner, bài viết; xem yêu cầu khách gửi.
   marketing: { dashboard: 'r', 'don-hang': 'r', 'yeu-cau': 'r', 'san-pham': 'w', banner: 'w', 'bai-viet': 'w' },
 };
@@ -77,6 +77,8 @@ export function modulesForEndpoint(rest, method) {
     case 'overview': return ['dashboard'];
     case 'leads': return ['yeu-cau'];
     case 'orders': return ['don-hang'];
+    case 'bank-accounts':
+    case 'bank-transactions': return ['thanh-toan'];
     case 'products':
     case 'categories': return ['san-pham'];
     case 'upload': return ['san-pham', 'banner', 'bai-viet'];

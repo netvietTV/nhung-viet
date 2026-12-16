@@ -18,8 +18,9 @@ import * as banners from './admin/banners.js';
 import * as posts from './admin/posts.js';
 import * as roles from './admin/roles.js';
 import * as notifications from './admin/notifications.js';
+import * as payments from './admin/payments.js';
 
-const MODULES = [overview, orders, leads, catalog, dump, staff, roles, banners, posts];
+const MODULES = [overview, orders, payments, leads, catalog, dump, staff, roles, banners, posts];
 
 /** GET cũng ghi nhật ký với các API nhạy cảm: tải toàn bộ dữ liệu ra ngoài. */
 const AUDITED_READS = new Set(['export']);
